@@ -10,6 +10,7 @@ import com.rayneo.customai.JsonMini;
 import com.rayneo.customai.LyricsTeleprompterBridge;
 import com.rayneo.customai.McpSkillManager;
 import com.rayneo.customai.OpenAiApiClient;
+import com.rayneo.customai.SingAlongLyricsEngine;
 import com.rayneo.customai.SubtextGalgameEngine;
 import com.rayneo.customai.SystemMediaBridge;
 import com.sun.net.httpserver.HttpExchange;
@@ -125,6 +126,7 @@ public final class TestOpenAiClient {
             testBilingualAndRomajiLyrics(server, "http://127.0.0.1:" + port);
             testMcpAndSkillsEngine(server, "http://127.0.0.1:" + port);
             testSubtextGalgameEngine(server, "http://127.0.0.1:" + port);
+            testSingAlongLyricsEngine(server, "http://127.0.0.1:" + port);
             testR8DynamicCoreConnectReflection();
             System.out.println("ALL TESTS PASSED!");
         } finally {
@@ -1641,6 +1643,217 @@ public final class TestOpenAiClient {
         assertEq(true, LyricsTeleprompterBridge.isTeleprompterBusinessId(Integer.valueOf(20)), "v1.0.30 integer 20 (0x14)");
         assertEq(true, LyricsTeleprompterBridge.isTeleprompterBusinessId(Byte.valueOf((byte) 0x14)), "byte 0x14");
         assertEq(false, LyricsTeleprompterBridge.isTeleprompterBusinessId(Integer.valueOf(18)), "non-teleprompter bizId");
+    }
+
+    private static void testSingAlongLyricsEngine(HttpServer server, String mockHost) {
+        // 1. Config persistence JSON roundtrip
+        CustomAiConfig cfg = new CustomAiConfig();
+        assertEq(true, cfg.enableSingAlongLyrics, "sing-along enabled by default");
+        assertEq(CustomAiConfig.SING_ALONG_ROLE_ALL, cfg.singAlongRoleScope, "default ALL scope (singing often tagged guest by VPU)");
+        assertEq(true, cfg.singAlongUseLlmFallback, "default gray-zone LLM fallback enabled");
+        assertEq(true, cfg.singAlongFastRealtime, "default 0xA8 fast realtime enabled");
+        cfg.enableSingAlongLyrics = false;
+        cfg.singAlongRoleScope = CustomAiConfig.SING_ALONG_ROLE_HOST;
+        cfg.singAlongUseLlmFallback = false;
+        cfg.singAlongFastRealtime = false;
+        CustomAiConfig restored = CustomAiConfig.fromJsonString(cfg.toJsonString());
+        assertEq(false, restored.enableSingAlongLyrics, "restored enableSingAlongLyrics");
+        assertEq(CustomAiConfig.SING_ALONG_ROLE_HOST, restored.singAlongRoleScope, "restored singAlongRoleScope");
+        assertEq(false, restored.singAlongUseLlmFallback, "restored singAlongUseLlmFallback");
+        assertEq(false, restored.singAlongFastRealtime, "restored singAlongFastRealtime");
+
+        // 1b. MOD-09 0xA8 inRealtimePage flag override check
+        CustomAiConfig rtOn = new CustomAiConfig();
+        rtOn.enableSingAlongLyrics = true;
+        rtOn.singAlongFastRealtime = true;
+        SingAlongLyricsEngine.setTestConfigOverride(rtOn);
+        assertEq(true, SingAlongLyricsEngine.resolveAlwaysOnRealtimeFlag(null, false), "fast realtime upgrades 0xA8 false -> true");
+        rtOn.singAlongFastRealtime = false;
+        assertEq(false, SingAlongLyricsEngine.resolveAlwaysOnRealtimeFlag(null, false), "batch mode preserves 0xA8 false");
+        assertEq(true, SingAlongLyricsEngine.resolveAlwaysOnRealtimeFlag(null, true), "batch mode preserves 0xA8 true");
+        SingAlongLyricsEngine.setTestConfigOverride(null);
+
+        // 2. Voice commands & skill pre-classifier
+        assertEq(SingAlongLyricsEngine.CMD_ENABLE, SingAlongLyricsEngine.matchVoiceCommand("小雷小雷，开启哼歌识词"), "voice cmd enable sing-along");
+        assertEq(SingAlongLyricsEngine.CMD_DISABLE, SingAlongLyricsEngine.matchVoiceCommand("关闭哼歌模式"), "voice cmd disable sing-along");
+        assertEq(SingAlongLyricsEngine.CMD_NONE, SingAlongLyricsEngine.matchVoiceCommand("今天天气怎么样"), "non sing-along voice cmd");
+        assertEq(null, CustomAiHooks.classifySkillOrRealtimeIntent("开启哼歌识词"), "sing-along voice cmd handled locally");
+
+        // 3. Role scope & daily speech filter
+        assertEq(true, SingAlongLyricsEngine.isRoleAllowed("host", CustomAiConfig.SING_ALONG_ROLE_HOST), "host allowed in host mode");
+        assertEq(false, SingAlongLyricsEngine.isRoleAllowed("guest", CustomAiConfig.SING_ALONG_ROLE_HOST), "guest blocked in host mode");
+        assertEq(true, SingAlongLyricsEngine.isRoleAllowed("guest", CustomAiConfig.SING_ALONG_ROLE_ALL), "guest allowed in all mode");
+        assertEq(true, SingAlongLyricsEngine.looksLikeDailySpeechOrNoise("明天上午十点我们开个会同步一下进度"), "meeting talk rejected");
+        assertEq(true, SingAlongLyricsEngine.looksLikeDailySpeechOrNoise("好的收到谢谢"), "filler rejected");
+        assertEq(false, SingAlongLyricsEngine.looksLikeDailySpeechOrNoise("故事的小黄瓜从出生那年就飘着"), "sung lyric passes gate");
+
+        // 4. Fuzzy similarity (homophone tolerance vs daily chat rejection)
+        double simHit = SingAlongLyricsEngine.computeLyricSimilarity("故事的小黄瓜从出生那年就飘着", "故事的小黄花从出生那年就飘着");
+        double simChat = SingAlongLyricsEngine.computeLyricSimilarity("明天上午十点我们开个会", "把明天留给风和远方");
+        if (simHit < 0.85) {
+            throw new AssertionError("Expected homophone lyric similarity >= 0.85, got " + simHit);
+        }
+        if (simChat >= 0.30) {
+            throw new AssertionError("Expected daily chat similarity < 0.30, got " + simChat);
+        }
+
+        // 5. Repeated chorus disambiguation: single line -> first occurrence; bridge+chorus window -> second occurrence
+        String repeatedLrc =
+                "[00:28.00]故事的小黄花\n"
+                + "[00:32.00]从出生那年就飘着\n"
+                + "[01:00.00]刮风这天我试过握着你手\n"
+                + "[01:05.00]但偏偏雨渐渐大到我看你不见\n"
+                + "[02:20.00]吹着前奏望着天空\n"
+                + "[02:30.00]刮风这天我试过握着你手\n"
+                + "[02:35.00]但偏偏雨渐渐大到我看你不见\n";
+        LyricsTeleprompterBridge.LyricsManuscript repMs =
+                LyricsTeleprompterBridge.parseLrcBundleAndBuildManuscript(
+                        "晴天", "周杰伦",
+                        new LyricsTeleprompterBridge.LrcBundle(repeatedLrc, "", ""),
+                        CustomAiConfig.LYRICS_MODE_ORIGINAL, "QQ音乐");
+        SingAlongLyricsEngine.LineMatch firstChorus = SingAlongLyricsEngine.findBestLineMatchInManuscript(
+                repMs, "刮风这天我试过握着你手", "刮风这天我试过握着你手");
+        assertEq(60000L, firstChorus != null ? firstChorus.lineTimeMs : -1L, "identical repeated chorus picks FIRST occurrence");
+
+        SingAlongLyricsEngine.LineMatch secondChorus = SingAlongLyricsEngine.findBestLineMatchInManuscript(
+                repMs, "刮风这天我试过握着你手", "吹着前奏望着天空 刮风这天我试过握着你手");
+        assertEq(150000L, secondChorus != null ? secondChorus.lineTimeMs : -1L, "bridge + chorus window disambiguates SECOND occurrence");
+
+        // 6. End-to-end two-stage funnel with mock QQ (t=7) + mock NetEase + mock Fast LLM
+        final int[] llmCalls = new int[]{0};
+        final String[] llmResponseOverride = new String[]{"晴天|周杰伦"};
+
+        server.createContext("/sa_qq/soso/fcgi-bin/client_search_cp", new HttpHandler() {
+            @Override
+            public void handle(HttpExchange ex) throws IOException {
+                String rawQuery = ex.getRequestURI().getRawQuery();
+                String respJson;
+                if (rawQuery != null && rawQuery.contains("%E5%B0%8F%E9%BB%84%E7%93%9C")) {
+                    // Homophone typo "小黄瓜" -> Stage 1 returns podcast noise + real studio song + Live cover
+                    respJson = "{\"code\":0,\"data\":{\"lyric\":{\"list\":["
+                            + "{\"songname\":\"004爆笑小黄瓜 (节目)\",\"songmid\":\"pod1\",\"albumname\":\"儿童故事屋\",\"singer\":[{\"name\":\"主播\"}],"
+                            + "\"content\":\"本字幕由TME AI技术生成\\n故事的小黄瓜从出生那年就飘着\"},"
+                            + "{\"songname\":\"晴天 (Live)\",\"songmid\":\"mid_live\",\"albumname\":\"演唱会\",\"singer\":[{\"name\":\"周杰伦\"}],"
+                            + "\"content\":\"晴天 (Live) - 周杰伦\\n故事的小黄花\\n从出生那年就飘着\"},"
+                            + "{\"songname\":\"晴天\",\"songmid\":\"mid_qt\",\"albumname\":\"叶惠美\",\"singer\":[{\"name\":\"周杰伦\"}],"
+                            + "\"content\":\"晴天 - 周杰伦\\n故事的小黄花\\n从出生那年就飘着\\n童年的荡秋千\"}"
+                            + "]}}}";
+                } else if (rawQuery != null && rawQuery.contains("%E7%9A%87%E7%93%9C")) {
+                    // Heavily garbled gray-zone query -> weak Stage 1 candidate (~0.50) triggers Stage 2 Fast LLM!
+                    respJson = "{\"code\":0,\"data\":{\"lyric\":{\"list\":["
+                            + "{\"songname\":\"晴天\",\"songmid\":\"mid_qt\",\"albumname\":\"叶惠美\",\"singer\":[{\"name\":\"周杰伦\"}],"
+                            + "\"content\":\"晴天 - 周杰伦\\n故事的小黄花从出生那年就飘着\"}"
+                            + "]}}}";
+                } else {
+                    // Daily speech -> irrelevant scattered match
+                    respJson = "{\"code\":0,\"data\":{\"lyric\":{\"list\":["
+                            + "{\"songname\":\"众声\",\"songmid\":\"mid_other\",\"albumname\":\"专辑\",\"singer\":[{\"name\":\"歌手\"}],"
+                            + "\"content\":\"众声 - 歌手\\n清晨的门轻轻开\\n孩子们跑过街巷\"}"
+                            + "]}}}";
+                }
+                byte[] body = respJson.getBytes(StandardCharsets.UTF_8);
+                ex.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
+                ex.sendResponseHeaders(200, body.length);
+                try (OutputStream os = ex.getResponseBody()) { os.write(body); }
+            }
+        });
+
+        server.createContext("/sa_qq/lyric/fcgi-bin/fcg_query_lyric_new.fcg", new HttpHandler() {
+            @Override
+            public void handle(HttpExchange ex) throws IOException {
+                String respJson = "{\"retcode\":0,\"lyric\":" + JsonMini.stringify(repeatedLrc) + ",\"trans\":\"\"}";
+                byte[] body = respJson.getBytes(StandardCharsets.UTF_8);
+                ex.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
+                ex.sendResponseHeaders(200, body.length);
+                try (OutputStream os = ex.getResponseBody()) { os.write(body); }
+            }
+        });
+
+        server.createContext("/sa_ne/api/cloudsearch/pc", new HttpHandler() {
+            @Override
+            public void handle(HttpExchange ex) throws IOException {
+                byte[] body = "{\"result\":{\"songs\":[]}}".getBytes(StandardCharsets.UTF_8);
+                ex.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
+                ex.sendResponseHeaders(200, body.length);
+                try (OutputStream os = ex.getResponseBody()) { os.write(body); }
+            }
+        });
+
+        server.createContext("/sa_ne/api/search/get", new HttpHandler() {
+            @Override
+            public void handle(HttpExchange ex) throws IOException {
+                String json = "{\"result\":{\"songs\":[{\"id\":186016,\"name\":\"晴天\",\"artists\":[{\"name\":\"周杰伦\"}],\"album\":{\"name\":\"叶惠美\"},\"duration\":269000}]}}";
+                byte[] body = json.getBytes(StandardCharsets.UTF_8);
+                ex.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
+                ex.sendResponseHeaders(200, body.length);
+                try (OutputStream os = ex.getResponseBody()) { os.write(body); }
+            }
+        });
+
+        server.createContext("/sa_ne/api/song/lyric", new HttpHandler() {
+            @Override
+            public void handle(HttpExchange ex) throws IOException {
+                String json = "{\"lrc\":{\"lyric\":" + JsonMini.stringify(repeatedLrc) + "}}";
+                byte[] body = json.getBytes(StandardCharsets.UTF_8);
+                ex.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
+                ex.sendResponseHeaders(200, body.length);
+                try (OutputStream os = ex.getResponseBody()) { os.write(body); }
+            }
+        });
+
+        server.createContext("/sa_llm/v1/chat/completions", new HttpHandler() {
+            @Override
+            public void handle(HttpExchange ex) throws IOException {
+                llmCalls[0]++;
+                readAll(ex.getRequestBody());
+                String json = "{\"choices\":[{\"message\":{\"content\":" + JsonMini.stringify(llmResponseOverride[0]) + "}}]}";
+                byte[] body = json.getBytes(StandardCharsets.UTF_8);
+                ex.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
+                ex.sendResponseHeaders(200, body.length);
+                try (OutputStream os = ex.getResponseBody()) { os.write(body); }
+            }
+        });
+
+        CustomAiConfig saCfg = new CustomAiConfig();
+        saCfg.apiProtocol = OpenAiApiClient.PROTO_CHAT_COMPLETIONS;
+        saCfg.baseUrl = mockHost + "/sa_llm/v1";
+        saCfg.apiKey = "sk-sa-test";
+        saCfg.model = "fast-test";
+        saCfg.lyricsDisplayMode = CustomAiConfig.LYRICS_MODE_ORIGINAL;
+        saCfg.singAlongUseLlmFallback = true;
+
+        // 6a. Stage-1 0-Token hit (even with homophone typo "小黄瓜", skipping podcast & preferring studio over Live!)
+        SingAlongLyricsEngine.IdentificationResult hit1 = SingAlongLyricsEngine.identifyAndPrepareManuscript(
+                saCfg, "故事的小黄瓜从出生那年就飘着", "故事的小黄瓜从出生那年就飘着", "故事的小黄瓜从出生那年就飘着",
+                false, mockHost + "/sa_qq", mockHost + "/sa_ne");
+        assertEq(true, hit1 != null && hit1.matched, "Stage 1 0-token hit matched");
+        assertEq("0-Token QQ音乐", hit1.via, "matched via 0-Token QQ");
+        assertEq("晴天", hit1.title, "prefers studio 晴天 over Live and podcast");
+        assertEq(0, llmCalls[0], "ZERO LLM tokens spent on Stage 1 hit!");
+        assertEq(32000L, hit1.anchor.lineTimeMs, "anchored at second line 00:32.00");
+
+        // 6b. Daily chat -> 0-Token instant reject, ZERO LLM calls!
+        SingAlongLyricsEngine.IdentificationResult rejectChat = SingAlongLyricsEngine.identifyAndPrepareManuscript(
+                saCfg, "我觉得今天晚饭挺好吃的", "我觉得今天晚饭挺好吃的", "我觉得今天晚饭挺好吃的",
+                false, mockHost + "/sa_qq", mockHost + "/sa_ne");
+        assertEq(null, rejectChat, "daily chat rejected cleanly");
+        assertEq(0, llmCalls[0], "ZERO LLM tokens spent on daily chat!");
+
+        // 6c. Gray-zone heavily garbled homophones -> Stage 2 Fast LLM fallback + LRC cross-verification!
+        SingAlongLyricsEngine.IdentificationResult hit2 = SingAlongLyricsEngine.identifyAndPrepareManuscript(
+                saCfg, "故事的小皇瓜重生那年就飘着", "故事的小皇瓜重生那年就飘着", "故事的小皇瓜重生那年就飘着",
+                false, mockHost + "/sa_qq", mockHost + "/sa_ne");
+        assertEq(true, hit2 != null && hit2.matched, "Stage 2 gray-zone hit matched");
+        assertEq("快模型灰区纠错", hit2.via, "matched via Stage 2 Fast LLM");
+        assertEq(1, llmCalls[0], "exactly 1 Fast LLM call for gray zone");
+        assertEq("晴天", hit2.title, "Stage 2 resolved 晴天");
+
+        // 6d. Stage 2 LLM says "NO" -> cleanly ignored
+        llmResponseOverride[0] = "NO";
+        SingAlongLyricsEngine.IdentificationResult rejectLlm = SingAlongLyricsEngine.identifyAndPrepareManuscript(
+                saCfg, "故事的小皇瓜重生那年就飘着", "故事的小皇瓜重生那年就飘着", "故事的小皇瓜重生那年就飘着",
+                false, mockHost + "/sa_qq", mockHost + "/sa_ne");
+        assertEq(null, rejectLlm, "Stage 2 NO response drops cleanly");
     }
 
     private static void writeSse(OutputStream os, String chunk) throws IOException {

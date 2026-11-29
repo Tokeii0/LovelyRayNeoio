@@ -41,7 +41,7 @@ flowchart LR
 
 ---
 
-## 二、修改清单与代码标注位置（`MOD-01` ~ `MOD-05`）
+## 二、修改清单与代码标注位置（`MOD-01` ~ `MOD-10`）
 
 全部修改的原始文件、打补丁后文件与 unified diff 均已存档于 [custom_ai_mod/annotations](./custom_ai_mod/annotations)：
 
@@ -60,6 +60,9 @@ flowchart LR
 | **MOD-05 / 05B** | `com.rayneo.rayneo_venus_sdk_plugin.r4` *(构建期自动扫描定位)* | `F(String, Map)` 监听并按需拦截专属歌词槽位 `TELEPROMPTER` / `fileShareSuccess` 事件（避免官方 Flutter 报 `Manuscript missing`），追踪底层收发帧，配合 `CoreConnectHandles` 动态特征反射（自动适配 `1.0.20` 的 `o4/w/v0/g0/h4`、`1.0.25` 的 `o4/v/u0/f0/i4` 与 `1.0.30` 的 `r4/w/v0/f0/j4` 等 R8 混淆类名偏移）实现 `.lrc` 歌词自动进入实时提词与 `0x08` 毫秒级无刷新同步 | [MOD-05_RayneoNetBridge_r4.diff](./custom_ai_mod/annotations/diffs/MOD-05_RayneoNetBridge_r4.diff) |
 | **MOD-06A~E** | `com.rayneo.airuntime.controller.ASRTask` | 接管「有问必答 (`venus_proactive_ai_asr` / `MEETING_ASSISTANT`)」持续拾音流与 `RayNeoProactiveHint` 下发通道，实现《极乐迪斯科》潜台词解码 + GALGAME 对话选项卡片流式推送（不影响提词器跟随与语音口令 ASRTask） | [MOD-06_ASRTask.diff](./custom_ai_mod/annotations/diffs/MOD-06_ASRTask.diff) |
 | **MOD-07** | `jm0.b0` *(构建期特征自动扫描定位)* | 拦截「实时字幕 / 同传翻译」中枢转发入口 `a(hub, json)`，自动兼容直连模式枚举（`1.0.25` `im0.c0`）与嵌套配置持有者（`1.0.30+` `jm0.b0.S -> am0.b.c`），向眼镜 `0x17 CAPTION` 通道与手机字幕流实时注入潜台词与对话选项 | [MOD-07_CaptionHub_b0.diff](./custom_ai_mod/annotations/diffs/MOD-07_CaptionHub_b0.diff) |
+| **MOD-08A~G** | `com.rayneo.airuntime.controller.AlwaysOnController` | 只读旁路监听「全天智记 / 随身记忆」`initWorkflow`（捕获 `RayNeoAlwaysOnConfig` 服务凭证）、`start/stop` 生命周期与 `nativeOnAlwaysOnResponse`，经统一调度入口 `onAlwaysOnEvent` 驱动 `SingAlongLyricsEngine` | [MOD-08_AlwaysOnController.diff](./custom_ai_mod/annotations/diffs/MOD-08_AlwaysOnController.diff) |
+| **MOD-09** | `km0.q` *(构建期特征自动扫描定位)* | 拦截全天智记 `0xA8` (`inRealtimePage`) 标志位，在开启待机极速哼歌模式时保持眼镜实时下发 `0xA3` 音频帧 | [MOD-09_AlwaysOnManager_q.diff](./custom_ai_mod/annotations/diffs/MOD-09_AlwaysOnManager_q.diff) |
+| **MOD-10A~B** | `com.rayneo.airuntime.bridge.AudioRecorderBridge$AudioRecorderAdapter` | 在 `notifyRecordDataWithVpuVad` / `notifyRecordDataWithVpu` 入口只读旁路抓取眼镜全天智记 `0xA3`（60ms 16kHz Opus）音频帧与骨传导 VPU/VAD 标志，送入 `AlwaysOnShadowAsr` 本地解码并懒加载独立影子 `ASRTask` 实现待机亚秒级哼歌出词（零额外眼镜耗电） | [MOD-10_AudioRecorderAdapter.diff](./custom_ai_mod/annotations/diffs/MOD-10_AudioRecorderAdapter.diff) |
 
 汇总差异文件：[ALL_MODIFICATIONS.diff](./custom_ai_mod/annotations/diffs/ALL_MODIFICATIONS.diff)
 

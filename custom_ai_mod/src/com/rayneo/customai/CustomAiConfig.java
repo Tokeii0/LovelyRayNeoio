@@ -19,6 +19,14 @@ public final class CustomAiConfig {
     public static final String KEY_LYRICS_DISPLAY_MODE = "lyrics_display_mode";
     public static final String KEY_LYRICS_APP_SCOPE = "lyrics_app_scope";
     public static final String KEY_LYRICS_ALLOWED_PACKAGES = "lyrics_allowed_packages";
+    public static final String KEY_ENABLE_SING_ALONG = "enable_sing_along_lyrics";
+    public static final String KEY_SING_ALONG_ROLE_SCOPE = "sing_along_role_scope";
+    private static final String KEY_SING_ALONG_ROLE_SCOPE_V2 = "sing_along_role_scope_v2";
+    public static final String KEY_SING_ALONG_LLM_FALLBACK = "sing_along_llm_fallback";
+    public static final String KEY_SING_ALONG_FAST_REALTIME = "sing_along_fast_realtime";
+
+    public static final String SING_ALONG_ROLE_HOST = "host";
+    public static final String SING_ALONG_ROLE_ALL = "all";
 
     public static final String LYRICS_MODE_ORIGINAL = "original";
     public static final String LYRICS_MODE_BILINGUAL = "bilingual";
@@ -82,6 +90,10 @@ public final class CustomAiConfig {
     public String lyricsDisplayMode = LYRICS_MODE_BILINGUAL;
     public String lyricsAppScope = LYRICS_APP_SCOPE_SELECTED;
     public String lyricsAllowedPackages = DEFAULT_LYRICS_ALLOWED_PACKAGES;
+    public boolean enableSingAlongLyrics = true;
+    public String singAlongRoleScope = SING_ALONG_ROLE_ALL;
+    public boolean singAlongUseLlmFallback = true;
+    public boolean singAlongFastRealtime = true;
     public int skillRouteTimeoutMs = 3500;
 
     public boolean enableMcpAndSkills = true;
@@ -128,6 +140,16 @@ public final class CustomAiConfig {
         c.lyricsAllowedPackages = sp.contains(KEY_LYRICS_ALLOWED_PACKAGES)
                 ? normalizePackageCsv(sp.getString(KEY_LYRICS_ALLOWED_PACKAGES, ""))
                 : DEFAULT_LYRICS_ALLOWED_PACKAGES;
+        c.enableSingAlongLyrics = sp.getBoolean(KEY_ENABLE_SING_ALONG, true);
+        // V2 default migration: RayNeo 全天智记 VPU frequently labels sung vocals as "guest", so default to ALL
+        if (sp.contains(KEY_SING_ALONG_ROLE_SCOPE_V2)) {
+            c.singAlongRoleScope = normalizeSingAlongRoleScope(
+                    sp.getString(KEY_SING_ALONG_ROLE_SCOPE_V2, SING_ALONG_ROLE_ALL));
+        } else {
+            c.singAlongRoleScope = SING_ALONG_ROLE_ALL;
+        }
+        c.singAlongUseLlmFallback = sp.getBoolean(KEY_SING_ALONG_LLM_FALLBACK, true);
+        c.singAlongFastRealtime = sp.getBoolean(KEY_SING_ALONG_FAST_REALTIME, true);
         c.enableMcpAndSkills = sp.getBoolean("enableMcpAndSkills", true);
         c.enableBuiltinSkills = sp.getBoolean("enableBuiltinSkills", true);
         c.mcpServersJson = sp.getString("mcpServersJson", "[]");
@@ -178,6 +200,11 @@ public final class CustomAiConfig {
                 .putString(KEY_LYRICS_DISPLAY_MODE, normalizeLyricsMode(lyricsDisplayMode))
                 .putString(KEY_LYRICS_APP_SCOPE, normalizeLyricsAppScope(lyricsAppScope))
                 .putString(KEY_LYRICS_ALLOWED_PACKAGES, normalizePackageCsv(lyricsAllowedPackages))
+                .putBoolean(KEY_ENABLE_SING_ALONG, enableSingAlongLyrics)
+                .putString(KEY_SING_ALONG_ROLE_SCOPE, normalizeSingAlongRoleScope(singAlongRoleScope))
+                .putString(KEY_SING_ALONG_ROLE_SCOPE_V2, normalizeSingAlongRoleScope(singAlongRoleScope))
+                .putBoolean(KEY_SING_ALONG_LLM_FALLBACK, singAlongUseLlmFallback)
+                .putBoolean(KEY_SING_ALONG_FAST_REALTIME, singAlongFastRealtime)
                 .putBoolean("enableMcpAndSkills", enableMcpAndSkills)
                 .putBoolean("enableBuiltinSkills", enableBuiltinSkills)
                 .putString("mcpServersJson", safe(mcpServersJson, "[]"))
@@ -293,6 +320,10 @@ public final class CustomAiConfig {
         m.put(KEY_LYRICS_DISPLAY_MODE, normalizeLyricsMode(lyricsDisplayMode));
         m.put(KEY_LYRICS_APP_SCOPE, normalizeLyricsAppScope(lyricsAppScope));
         m.put(KEY_LYRICS_ALLOWED_PACKAGES, normalizePackageCsv(lyricsAllowedPackages));
+        m.put(KEY_ENABLE_SING_ALONG, enableSingAlongLyrics);
+        m.put(KEY_SING_ALONG_ROLE_SCOPE, normalizeSingAlongRoleScope(singAlongRoleScope));
+        m.put(KEY_SING_ALONG_LLM_FALLBACK, singAlongUseLlmFallback);
+        m.put(KEY_SING_ALONG_FAST_REALTIME, singAlongFastRealtime);
         m.put("enableMcpAndSkills", enableMcpAndSkills);
         m.put("enableBuiltinSkills", enableBuiltinSkills);
         m.put("mcpServersJson", safe(mcpServersJson, "[]"));
@@ -343,6 +374,14 @@ public final class CustomAiConfig {
                     : readStr(m, "lyricsAllowedPackages", "");
             c.lyricsAllowedPackages = normalizePackageCsv(rawPkgs);
         }
+        c.enableSingAlongLyrics = readBool(m, KEY_ENABLE_SING_ALONG,
+                readBool(m, "enableSingAlongLyrics", c.enableSingAlongLyrics));
+        c.singAlongRoleScope = normalizeSingAlongRoleScope(readStr(m, KEY_SING_ALONG_ROLE_SCOPE,
+                readStr(m, "singAlongRoleScope", c.singAlongRoleScope)));
+        c.singAlongUseLlmFallback = readBool(m, KEY_SING_ALONG_LLM_FALLBACK,
+                readBool(m, "singAlongUseLlmFallback", c.singAlongUseLlmFallback));
+        c.singAlongFastRealtime = readBool(m, KEY_SING_ALONG_FAST_REALTIME,
+                readBool(m, "singAlongFastRealtime", c.singAlongFastRealtime));
         c.enableMcpAndSkills = readBool(m, "enableMcpAndSkills", c.enableMcpAndSkills);
         c.enableBuiltinSkills = readBool(m, "enableBuiltinSkills", c.enableBuiltinSkills);
         c.mcpServersJson = readStr(m, "mcpServersJson", c.mcpServersJson);
@@ -392,6 +431,23 @@ public final class CustomAiConfig {
         String s = raw.trim().toLowerCase(Locale.ROOT);
         if (LYRICS_APP_SCOPE_ALL.equals(s)) return LYRICS_APP_SCOPE_ALL;
         return LYRICS_APP_SCOPE_SELECTED;
+    }
+
+    public static String normalizeSingAlongRoleScope(String raw) {
+        if (raw == null) return SING_ALONG_ROLE_ALL;
+        String s = raw.trim().toLowerCase(Locale.ROOT);
+        if (SING_ALONG_ROLE_HOST.equals(s)) return SING_ALONG_ROLE_HOST;
+        return SING_ALONG_ROLE_ALL;
+    }
+
+    public OpenAiApiClient.EndpointConfig toSingAlongFastEndpointConfig(String sysPrompt) {
+        OpenAiApiClient.EndpointConfig ec = toSubtextEndpointConfig(sysPrompt);
+        boolean useResp = OpenAiApiClient.isResponsesProtocol(ec.protocol);
+        // Responses API / reasoning models need headroom for hidden reasoning tokens and SSE stream compatibility
+        ec.maxTokens = useResp ? Math.max(512, maxTokens) : 128;
+        ec.streamEnabled = useResp;
+        ec.timeoutSeconds = 10;
+        return ec;
     }
 
     public static Set<String> parsePackageCsvToSet(String raw) {

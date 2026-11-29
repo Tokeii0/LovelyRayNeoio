@@ -15,6 +15,7 @@ import com.rayneo.airuntime.controller.ASRResultListener;
 import com.rayneo.airuntime.controller.ASRTask;
 import com.rayneo.airuntime.controller.AiAgentConfig;
 import com.rayneo.airuntime.controller.AiResultListener;
+import com.rayneo.airuntime.controller.AlwaysOnController;
 import com.rayneo.airuntime.controller.AskAIResultListener;
 import com.rayneo.airuntime.controller.AskAITask;
 import com.rayneo.airuntime.controller.AssistantController;
@@ -23,6 +24,8 @@ import com.rayneo.airuntime.controller.NlpResult;
 import com.rayneo.airuntime.controller.RayClawToolCallInfo;
 import com.rayneo.airuntime.controller.RayNeoASRConfig;
 import com.rayneo.airuntime.controller.RayNeoAiConfig;
+import com.rayneo.airuntime.controller.RayNeoAlwaysOnConfig;
+import com.rayneo.airuntime.controller.RayNeoAlwaysOnResponse;
 import com.rayneo.airuntime.controller.RayNeoAskAIGenerationOptions;
 import com.rayneo.airuntime.controller.RayNeoAskAIParams;
 import com.rayneo.airuntime.controller.RayNeoAskAIReasonDetail;
@@ -226,6 +229,9 @@ public final class CustomAiHooks {
         if (SubtextGalgameEngine.matchVoiceCommand(rawQuery) != 0) {
             return null;
         }
+        if (SingAlongLyricsEngine.matchVoiceCommand(rawQuery) != 0) {
+            return null;
+        }
         if (LyricsTeleprompterBridge.matchVoiceCommand(rawQuery) != 0) {
             return null;
         }
@@ -269,6 +275,7 @@ public final class CustomAiHooks {
             cfg.syncFlutterAskAiOverride(app);
             LyricsTeleprompterBridge.init(app);
             SubtextGalgameEngine.init(app);
+            SingAlongLyricsEngine.init(app);
 
             app.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
                 @Override
@@ -366,6 +373,7 @@ public final class CustomAiHooks {
             }
             resetTurnFlags(st);
             LyricsTeleprompterBridge.onVoiceSessionActive(true);
+            AlwaysOnShadowAsr.onVoiceAssistantActive(true);
 
             // Always return false so nativeStartWorkflow initializes ASR/VAD/OfflineAS/RayClaw
             // (and handles RayNeoWorkflowParamType.TTS broadcast announcements via stock TTS).
@@ -398,6 +406,7 @@ public final class CustomAiHooks {
                 RayNeoOriginalTtsBridge.stop();
             }
             LyricsTeleprompterBridge.onVoiceSessionActive(false);
+            AlwaysOnShadowAsr.onVoiceAssistantActive(false);
         } catch (Throwable t) {
             Log.e(TAG, "onAssistantStopWorkflow error", t);
         }
@@ -421,6 +430,7 @@ public final class CustomAiHooks {
                 cancelTurnResources(st, "销毁会话 destroyWorkflow (" + caller + ")");
             }
             LyricsTeleprompterBridge.onVoiceSessionActive(false);
+            AlwaysOnShadowAsr.onVoiceAssistantActive(false);
         } catch (Throwable t) {
             Log.e(TAG, "onAssistantDestroyWorkflow error", t);
         }
@@ -522,6 +532,26 @@ public final class CustomAiHooks {
                     @Override
                     public void run() {
                         executeSubtextVoiceTurn(ctrl, st, seq, cleanQuery, safeSid, subtextCmd, subLogId);
+                    }
+                });
+                return;
+            }
+
+            // ===== Sing-Along / Humming-to-Lyrics Voice Commands ("开启哼歌识词 / 关闭哼歌识词") =====
+            final int singAlongCmd = SingAlongLyricsEngine.matchVoiceCommand(cleanQuery);
+            if (singAlongCmd != 0) {
+                st.customTurnActive = true;
+                String saLabel = singAlongCmd == SingAlongLyricsEngine.CMD_ENABLE ? "开启哼歌识词" : "关闭哼歌识词";
+                final long saLogId = CustomAiCallLog.startSystemMediaCall(
+                        app, "🎤 哼歌识词设置 [" + saLabel + "]", cleanQuery, devModel, enableTts, autoNext);
+                st.activeLogId = saLogId;
+                maybeShowCallToast(app, cfg, "🎤 " + saLabel, "AlwaysOn");
+                stopNativeWorkflowCleanly(ctrl, st, saLogId);
+
+                EXECUTOR.execute(new Runnable() {
+                    @Override
+                    public void run() {
+                        executeSingAlongVoiceTurn(ctrl, st, seq, cleanQuery, safeSid, singAlongCmd, saLogId);
                     }
                 });
                 return;
@@ -2182,6 +2212,76 @@ public final class CustomAiHooks {
         });
     }
 
+    private static void executeSingAlongVoiceTurn(
+            final AssistantController ctrl,
+            final SessionState st,
+            final int seq,
+            final String query,
+            final String sessionId,
+            final int singAlongCmd,
+            final long logId
+    ) {
+        final AiResultListener listener = st.listener;
+        final RayNeoAiConfig aiConfig = st.aiConfig;
+        final Application app = appContext;
+        if (listener == null || app == null) {
+            LyricsTeleprompterBridge.onVoiceSessionActive(false);
+            CustomAiCallLog.finishError(app, logId, "监听器或上下文为空");
+            return;
+        }
+        final CustomAiConfig cfg = CustomAiConfig.load(app);
+        AiAgentConfig agent = aiConfig != null ? aiConfig.getAiAgentConfig() : null;
+        final String dialogId = safeStr(agent != null ? agent.getDialogId() : null);
+        final boolean enableTts = agent != null && agent.getEnableTTS();
+        final boolean autoNextRound = agent != null && agent.getAutoNextRound();
+        final boolean allowAutoNext = autoNextRound && cfg.autoContinueAfterTts;
+
+        final String reply = SingAlongLyricsEngine.executeVoiceCommand(app, singAlongCmd, logId);
+        CustomAiCallLog.onTextDelta(logId, reply);
+        ConversationMemory.appendTurn(dialogId, query, reply, cfg.maxHistoryTurns);
+
+        postToNativeCb(new Runnable() {
+            @Override
+            public void run() {
+                if (st.turnSeq.get() != seq) return;
+                listener.onSpeechStatus(SpeechStatus.RESPONDING);
+                listener.onNlpResult(buildNlpResult(dialogId, sessionId, query, reply, true, allowAutoNext, seq));
+                listener.onResponseComplete();
+
+                final RayNeoOriginalTtsBridge.CompletionCallback onTtsDone =
+                        new RayNeoOriginalTtsBridge.CompletionCallback() {
+                            @Override
+                            public void onComplete(boolean playedNormally) {
+                                if (st.activeLogId == logId) {
+                                    st.activeLogId = 0L;
+                                }
+                                LyricsTeleprompterBridge.onVoiceSessionActive(false);
+                                CustomAiCallLog.finishSuccess(app, logId, reply);
+                                if (playedNormally && allowAutoNext && ctrl != null && MAIN_HANDLER != null) {
+                                    Runnable nextTask = new Runnable() {
+                                        @Override
+                                        public void run() {
+                                            if (st.turnSeq.get() != seq) return;
+                                            try {
+                                                ctrl.startNextRound();
+                                            } catch (Throwable ignored) {}
+                                        }
+                                    };
+                                    st.pendingNextRoundTask = nextTask;
+                                    MAIN_HANDLER.postDelayed(nextTask, AUTO_NEXT_ROUND_DELAY_MS);
+                                }
+                            }
+                        };
+
+                if (enableTts && !reply.isEmpty()) {
+                    RayNeoOriginalTtsBridge.speak(aiConfig, reply, sessionId, logId, listener, onTtsDone);
+                } else {
+                    onTtsDone.onComplete(false);
+                }
+            }
+        });
+    }
+
     // ==================== MOD-05: RayneoNet BLE Event Tap ====================
 
     public static boolean onRayneoNetEvent(Object bridge, String eventName, Map data) {
@@ -2203,25 +2303,40 @@ public final class CustomAiHooks {
 
     public static void onAsrTaskInit(
             ASRTask task, String taskName, RayNeoASRConfig config, ASRResultListener listener) {
+        if (AlwaysOnShadowAsr.SHADOW_TASK_NAME.equals(taskName)) return;
+        try {
+            AlwaysOnShadowAsr.onExternalAsrTaskActive(taskName, true);
+        } catch (Throwable ignored) {}
         try {
             SubtextGalgameEngine.onAsrTaskInit(task, taskName, config, listener);
         } catch (Throwable ignored) {}
     }
 
     public static void onAsrTaskStop(ASRTask task, String taskName) {
+        if (AlwaysOnShadowAsr.SHADOW_TASK_NAME.equals(taskName)) return;
+        try {
+            AlwaysOnShadowAsr.onExternalAsrTaskActive(taskName, false);
+        } catch (Throwable ignored) {}
         try {
             SubtextGalgameEngine.onAsrTaskStop(task, taskName);
         } catch (Throwable ignored) {}
     }
 
     public static void onAsrTaskResult(ASRTask task, String taskName, String asr, boolean finished) {
+        if (AlwaysOnShadowAsr.SHADOW_TASK_NAME.equals(taskName)) return;
         try {
             SubtextGalgameEngine.onProactiveAsrResult(task, taskName, asr, finished);
         } catch (Throwable ignored) {}
+        try {
+            SingAlongLyricsEngine.onExternalRealtimeAsr(taskName, asr, finished);
+        } catch (Throwable t) {
+            Log.w(TAG, "onExternalRealtimeAsr error: " + t.getMessage());
+        }
     }
 
     public static boolean onAsrTaskProactiveHint(
             ASRTask task, String taskName, String text, boolean isFinish, String asrTextId) {
+        if (AlwaysOnShadowAsr.SHADOW_TASK_NAME.equals(taskName)) return false;
         try {
             return SubtextGalgameEngine.shouldSuppressStockProactiveHint(task, taskName, text, isFinish, asrTextId);
         } catch (Throwable ignored) {
@@ -2236,6 +2351,62 @@ public final class CustomAiHooks {
             return SubtextGalgameEngine.onCaptionForwardPayload(c0Instance, jsonString);
         } catch (Throwable ignored) {
             return jsonString;
+        }
+    }
+
+    // ==================== MOD-08 & MOD-10: Unified AlwaysOn + 0xA3 Audio Frame Dispatcher ====================
+    // Uses a single method signature to conserve DEX method_id slots inside classes4.dex (near 65,535 limit).
+    // kind: 1=response, 2=start, 3=stop/destroy, 4=startResult, 5=error, 6=initWorkflow, 7=audioVpuVad, 8=audioVpu
+
+    public static void onAlwaysOnEvent(int kind, Object a, Object b, int i1, int i2) {
+        try {
+            switch (kind) {
+                case 1:
+                    SingAlongLyricsEngine.onAlwaysOnResponse(
+                            (AlwaysOnController) a, (RayNeoAlwaysOnResponse) b);
+                    break;
+                case 2:
+                    SingAlongLyricsEngine.onAlwaysOnStart((AlwaysOnController) a);
+                    break;
+                case 3:
+                    SingAlongLyricsEngine.onAlwaysOnStop((AlwaysOnController) a);
+                    break;
+                case 4:
+                    SingAlongLyricsEngine.onAlwaysOnStartResult(
+                            (AlwaysOnController) a, i1 != 0, (String) b);
+                    break;
+                case 5:
+                    SingAlongLyricsEngine.onAlwaysOnError(
+                            (AlwaysOnController) a, i1, (String) b);
+                    break;
+                case 6:
+                    SingAlongLyricsEngine.onAlwaysOnInitWorkflow(
+                            (AlwaysOnController) a, (RayNeoAlwaysOnConfig) b);
+                    break;
+                case 7:
+                    AlwaysOnShadowAsr.onAlwaysOnAudioFrame(
+                            (byte[]) a, i1 != 0, i2 != 0, true);
+                    break;
+                case 8:
+                    AlwaysOnShadowAsr.onAlwaysOnAudioFrame(
+                            (byte[]) a, i1 != 0, false, false);
+                    break;
+                default:
+                    break;
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "onAlwaysOnEvent(kind=" + kind + ") error: " + t.getMessage());
+        }
+    }
+
+    // ==================== MOD-09: AlwaysOn Manager 0xA8 Fast Realtime Override ====================
+
+    public static boolean resolveAlwaysOnRealtimeFlag(Object alwaysOnMgr, boolean origInRealtimePage) {
+        try {
+            return SingAlongLyricsEngine.resolveAlwaysOnRealtimeFlag(alwaysOnMgr, origInRealtimePage);
+        } catch (Throwable t) {
+            Log.w(TAG, "resolveAlwaysOnRealtimeFlag error: " + t.getMessage());
+            return origInRealtimePage;
         }
     }
 

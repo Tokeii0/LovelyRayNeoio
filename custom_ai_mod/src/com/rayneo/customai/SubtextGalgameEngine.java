@@ -310,6 +310,7 @@ public final class SubtextGalgameEngine {
     // ==================== Channel 1: Proactive AI ("有问必答" / ASRTask) ====================
 
     public static boolean isProactiveAiTask(String taskName, RayNeoASRConfig config) {
+        if (AlwaysOnShadowAsr.SHADOW_TASK_NAME.equals(safe(taskName))) return false;
         if (PROACTIVE_TASK_NAME.equals(safe(taskName))) return true;
         if (config != null) {
             String biz = safe(config.getBizType());

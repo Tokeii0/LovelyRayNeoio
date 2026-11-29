@@ -652,6 +652,109 @@ public final class CustomAiSettingsDialog {
             }
         });
 
+        // ==================== Card 2.2: Passive Sing-Along / Humming-to-Lyrics ====================
+        LinearLayout cardSingAlong = addCardSection(activity, root, "🎤 日常哼歌自动出词（搭车全天智记 · 0 额外耗电）");
+
+        final TextView tvSingAlongStatus = new TextView(activity);
+        tvSingAlongStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        tvSingAlongStatus.setPadding(dp(activity, 9), dp(activity, 7), dp(activity, 9), dp(activity, 7));
+        LinearLayout.LayoutParams saStatLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        saStatLp.bottomMargin = dp(activity, 8);
+        cardSingAlong.addView(tvSingAlongStatus, saStatLp);
+
+        final ToggleRow swSingAlong = new ToggleRow(
+                activity,
+                "开启日常哼歌自动上屏",
+                "复用到手即用的「全天智记 / AlwaysOn」记录通道：清唱带歌词片段即自动静默弹上眼镜，并按原曲 .lrc 节奏匀速滚动（支持语音「开启/关闭哼歌识词」）",
+                cfg.enableSingAlongLyrics);
+        cardSingAlong.addView(swSingAlong);
+
+        addFieldLabel(activity, cardSingAlong, "触发说话人范围（唱歌易被全天智记标为 guest，推荐选全部）", true);
+        final SegmentSelector segSingAlongRole = new SegmentSelector(
+                activity,
+                new String[]{"🌐 全部含歌声（推荐）", "🎙️ 仅佩戴者 (host)"},
+                11.5f
+        );
+        segSingAlongRole.setSelectedIndex(
+                CustomAiConfig.SING_ALONG_ROLE_HOST.equalsIgnoreCase(cfg.singAlongRoleScope) ? 1 : 0);
+        cardSingAlong.addView(segSingAlongRole, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        addHairlineDivider(activity, cardSingAlong, 6);
+        final ToggleRow swSingAlongRealtime = new ToggleRow(
+                activity,
+                "⚡ 极速实时出词（保活 0xA8 + 待机影子快流）",
+                "开启后复用全天智记 0xA3 音流，检测到唱歌人声时按需拉起低延迟流式识别，待机 2 秒内出词（无声自动休眠 0 流量）；关闭则仅走全天智记批处理（15~30 秒）",
+                cfg.singAlongFastRealtime);
+        cardSingAlong.addView(swSingAlongRealtime);
+
+        addHairlineDivider(activity, cardSingAlong, 6);
+        final ToggleRow swSingAlongLlm = new ToggleRow(
+                activity,
+                "灰区快模型谐音纠错兜底",
+                "高置信度直接 0 Token 命中 QQ/网易云歌词库；仅唱偏/错字/外语空耳落入灰区时调快模型二次确认（日常聊天绝不浪费 Token）",
+                cfg.singAlongUseLlmFallback);
+        cardSingAlong.addView(swSingAlongLlm);
+
+        final Runnable refreshSingAlongBanner = new Runnable() {
+            @Override
+            public void run() {
+                if (!swSingAlong.isChecked()) {
+                    setStatusBanner(activity, tvSingAlongStatus,
+                            Color.rgb(30, 41, 59), COL_BORDER_INPUT,
+                            "⏸ 日常哼歌自动出词已关闭");
+                } else if (SingAlongLyricsEngine.isAlwaysOnChannelOnline()) {
+                    setStatusBanner(activity, tvSingAlongStatus,
+                            Color.rgb(6, 78, 59), COL_EMERALD_BRIGHT,
+                            SingAlongLyricsEngine.getChannelStatusBanner(activity));
+                } else {
+                    setStatusBanner(activity, tvSingAlongStatus,
+                            Color.rgb(30, 58, 138), Color.rgb(59, 130, 246),
+                            SingAlongLyricsEngine.getChannelStatusBanner(activity));
+                }
+            }
+        };
+        refreshSingAlongBanner.run();
+
+        swSingAlong.setOnChangeListener(new Runnable() {
+            @Override
+            public void run() {
+                CustomAiConfig immediate = CustomAiConfig.load(activity);
+                immediate.enableSingAlongLyrics = swSingAlong.isChecked();
+                immediate.singAlongRoleScope = segSingAlongRole.getSelectedIndex() == 1
+                        ? CustomAiConfig.SING_ALONG_ROLE_HOST : CustomAiConfig.SING_ALONG_ROLE_ALL;
+                immediate.singAlongUseLlmFallback = swSingAlongLlm.isChecked();
+                immediate.singAlongFastRealtime = swSingAlongRealtime.isChecked();
+                immediate.save(activity);
+                AlwaysOnShadowAsr.onConfigChanged();
+                if (!immediate.enableSingAlongLyrics) {
+                    LyricsTeleprompterBridge.stopSingAlongSession("设置面板关闭哼歌识词");
+                }
+                refreshSingAlongBanner.run();
+            }
+        });
+        swSingAlongRealtime.setOnChangeListener(new Runnable() {
+            @Override
+            public void run() {
+                CustomAiConfig immediate = CustomAiConfig.load(activity);
+                immediate.singAlongFastRealtime = swSingAlongRealtime.isChecked();
+                immediate.save(activity);
+                AlwaysOnShadowAsr.onConfigChanged();
+                refreshSingAlongBanner.run();
+            }
+        });
+        segSingAlongRole.setOnChangedListener(new Runnable() {
+            @Override
+            public void run() {
+                CustomAiConfig immediate = CustomAiConfig.load(activity);
+                immediate.singAlongRoleScope = segSingAlongRole.getSelectedIndex() == 1
+                        ? CustomAiConfig.SING_ALONG_ROLE_HOST : CustomAiConfig.SING_ALONG_ROLE_ALL;
+                immediate.save(activity);
+                refreshSingAlongBanner.run();
+            }
+        });
+
         // ==================== Card 2.5: Disco Elysium Subtext & GALGAME Options ====================
         LinearLayout cardSubtext = addCardSection(activity, root, "🎭 极乐迪斯科：潜台词解码 + GALGAME 嘴替");
 
@@ -1133,6 +1236,11 @@ public final class CustomAiSettingsDialog {
                 int lmIdx = segLyricsMode.getSelectedIndex();
                 cfg.lyricsDisplayMode = (lmIdx >= 0 && lmIdx < lyricsModeValues.length)
                         ? lyricsModeValues[lmIdx] : CustomAiConfig.LYRICS_MODE_BILINGUAL;
+                cfg.enableSingAlongLyrics = swSingAlong.isChecked();
+                cfg.singAlongRoleScope = segSingAlongRole.getSelectedIndex() == 1
+                        ? CustomAiConfig.SING_ALONG_ROLE_HOST : CustomAiConfig.SING_ALONG_ROLE_ALL;
+                cfg.singAlongUseLlmFallback = swSingAlongLlm.isChecked();
+                cfg.singAlongFastRealtime = swSingAlongRealtime.isChecked();
                 cfg.enableMcpAndSkills = swMcpSkills.isChecked();
                 cfg.enableBuiltinSkills = swBuiltinSkills.isChecked();
                 cfg.mcpServersJson = etMcpServers.getText().toString().trim();
@@ -1252,6 +1360,12 @@ public final class CustomAiSettingsDialog {
                     cfg.lyricsAppScope = CustomAiConfig.normalizeLyricsAppScope(imported.lyricsAppScope);
                     cfg.lyricsAllowedPackages = CustomAiConfig.normalizePackageCsv(imported.lyricsAllowedPackages);
                     refreshLyricsAppsSummary.run();
+                    swSingAlong.setChecked(imported.enableSingAlongLyrics, true);
+                    segSingAlongRole.setSelectedIndex(
+                            CustomAiConfig.SING_ALONG_ROLE_HOST.equalsIgnoreCase(imported.singAlongRoleScope) ? 1 : 0);
+                    swSingAlongLlm.setChecked(imported.singAlongUseLlmFallback, true);
+                    swSingAlongRealtime.setChecked(imported.singAlongFastRealtime, true);
+                    refreshSingAlongBanner.run();
                     swMcpSkills.setChecked(imported.enableMcpAndSkills, true);
                     swBuiltinSkills.setChecked(imported.enableBuiltinSkills, true);
                     etMcpServers.setText(imported.mcpServersJson);
@@ -1314,6 +1428,7 @@ public final class CustomAiSettingsDialog {
                 cfg.save(activity);
                 McpSkillManager.clearMcpCache();
                 LyricsTeleprompterBridge.onConfigChanged(activity);
+                AlwaysOnShadowAsr.onConfigChanged();
                 CustomAiFloatingBadge.attachIfEnabled(activity);
                 frame.dialog.dismiss();
                 Toast.makeText(activity,

@@ -1,5 +1,7 @@
 package com.rayneo.airuntime;
 
+import com.rayneo.airuntime.controller.ASRController;
+import com.rayneo.airuntime.controller.AlwaysOnController;
 import com.rayneo.airuntime.controller.AssistantController;
 import com.rayneo.airuntime.controller.TTSController;
 
@@ -13,6 +15,14 @@ public final class AiRuntimeNative {
     }
 
     public final TTSController getTtsController() {
+        return null;
+    }
+
+    public final ASRController getAsrController() {
+        return null;
+    }
+
+    public final AlwaysOnController getAlwaysOnController() {
         return null;
     }
 }

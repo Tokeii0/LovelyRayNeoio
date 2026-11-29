@@ -573,6 +573,190 @@
  
 
 
+### MOD-08: com/rayneo/airuntime/controller/AlwaysOnController.smali
+--- orig/AlwaysOnController.smali
++++ patched/AlwaysOnController.smali
+@@ -235,8 +235,17 @@
+ 
+ .method private final nativeOnAlwaysOnResponse(Lcom/rayneo/airuntime/controller/RayNeoAlwaysOnResponse;)V
+     .registers 13
+ 
++    # ==================== [RAYNEO_CUSTOM_AI_MOD START : MOD-08A | Observe AlwaysOn lifelog ASR clauses for passive Sing-Along Lyrics detection] ====================
++    const/4 v0, 0x1
++
++    const/4 v1, 0x0
++
++    invoke-static {v0, p0, p1, v1, v1}, Lcom/rayneo/customai/CustomAiHooks;->onAlwaysOnEvent(ILjava/lang/Object;Ljava/lang/Object;II)V
++    # ==================== [RAYNEO_CUSTOM_AI_MOD END : MOD-08A] ====================
++
++
+     invoke-static {}, Lcom/rayneo/airuntime/AiRuntimeNativeKt;->getLoggerBridge()Lcom/rayneo/airuntime/bridge/RayNeoLoggerBridge;
+ 
+     move-result-object v0
+ 
+@@ -585,8 +594,17 @@
+ 
+ .method private final nativeOnError(ILjava/lang/String;)V
+     .registers 14
+ 
++    # ==================== [RAYNEO_CUSTOM_AI_MOD START : MOD-08F | Observe AlwaysOn runtime errors for Sing-Along diagnostics] ====================
++    const/4 v0, 0x5
++
++    const/4 v1, 0x0
++
++    invoke-static {v0, p0, p2, p1, v1}, Lcom/rayneo/customai/CustomAiHooks;->onAlwaysOnEvent(ILjava/lang/Object;Ljava/lang/Object;II)V
++    # ==================== [RAYNEO_CUSTOM_AI_MOD END : MOD-08F] ====================
++
++
+     invoke-static {}, Lcom/rayneo/airuntime/AiRuntimeNativeKt;->getLoggerBridge()Lcom/rayneo/airuntime/bridge/RayNeoLoggerBridge;
+ 
+     move-result-object v0
+ 
+@@ -655,8 +673,17 @@
+ 
+ .method private final nativeOnStartResult(ZLjava/lang/String;)V
+     .registers 14
+ 
++    # ==================== [RAYNEO_CUSTOM_AI_MOD START : MOD-08E | Observe AlwaysOn startWorkflow result for Sing-Along diagnostics] ====================
++    const/4 v0, 0x4
++
++    const/4 v1, 0x0
++
++    invoke-static {v0, p0, p2, p1, v1}, Lcom/rayneo/customai/CustomAiHooks;->onAlwaysOnEvent(ILjava/lang/Object;Ljava/lang/Object;II)V
++    # ==================== [RAYNEO_CUSTOM_AI_MOD END : MOD-08E] ====================
++
++
+     invoke-static {}, Lcom/rayneo/airuntime/AiRuntimeNativeKt;->getLoggerBridge()Lcom/rayneo/airuntime/bridge/RayNeoLoggerBridge;
+ 
+     move-result-object v0
+ 
+@@ -814,9 +841,18 @@
+ 
+ 
+ # virtual methods
+ .method public final destroyWorkflow()Z
+-    .registers 2
++    .registers 3
++
++    # ==================== [RAYNEO_CUSTOM_AI_MOD START : MOD-08D | Track AlwaysOn lifelog channel stop/destroy] ====================
++    const/4 v0, 0x3
++
++    const/4 v1, 0x0
++
++    invoke-static {v0, p0, v1, v1, v1}, Lcom/rayneo/customai/CustomAiHooks;->onAlwaysOnEvent(ILjava/lang/Object;Ljava/lang/Object;II)V
++    # ==================== [RAYNEO_CUSTOM_AI_MOD END : MOD-08D] ====================
++
+ 
+     const/4 v0, 0x0
+ 
+     iput-object v0, p0, Lcom/rayneo/airuntime/controller/AlwaysOnController;->listener:Lcom/rayneo/airuntime/controller/AlwaysOnResultListener;
+@@ -892,9 +928,18 @@
+     return p0
+ .end method
+ 
+ .method public final initWorkflow(Lcom/rayneo/airuntime/controller/RayNeoAlwaysOnConfig;Lcom/rayneo/airuntime/controller/AlwaysOnResultListener;)Z
+-    .registers 4
++    .registers 5
++
++    # ==================== [RAYNEO_CUSTOM_AI_MOD START : MOD-08G | Capture RayNeoAlwaysOnConfig server credentials for standby shadow streaming ASR] ====================
++    const/4 v0, 0x6
++
++    const/4 v1, 0x0
++
++    invoke-static {v0, p0, p1, v1, v1}, Lcom/rayneo/customai/CustomAiHooks;->onAlwaysOnEvent(ILjava/lang/Object;Ljava/lang/Object;II)V
++    # ==================== [RAYNEO_CUSTOM_AI_MOD END : MOD-08G] ====================
++
+ 
+     const-string v0, "config"
+ 
+     invoke-static {p1, v0}, Lkotlin/jvm/internal/r;->f(Ljava/lang/Object;Ljava/lang/String;)V
+@@ -922,9 +967,18 @@
+     return p0
+ .end method
+ 
+ .method public final startWorkflow()Z
+-    .registers 1
++    .registers 3
++
++    # ==================== [RAYNEO_CUSTOM_AI_MOD START : MOD-08B | Track AlwaysOn lifelog channel start for Sing-Along status display] ====================
++    const/4 v0, 0x2
++
++    const/4 v1, 0x0
++
++    invoke-static {v0, p0, v1, v1, v1}, Lcom/rayneo/customai/CustomAiHooks;->onAlwaysOnEvent(ILjava/lang/Object;Ljava/lang/Object;II)V
++    # ==================== [RAYNEO_CUSTOM_AI_MOD END : MOD-08B] ====================
++
+ 
+     invoke-direct {p0}, Lcom/rayneo/airuntime/controller/AlwaysOnController;->nativeStartWorkflow()Z
+ 
+     move-result p0
+@@ -932,9 +986,18 @@
+     return p0
+ .end method
+ 
+ .method public final stopWorkflow()Z
+-    .registers 1
++    .registers 3
++
++    # ==================== [RAYNEO_CUSTOM_AI_MOD START : MOD-08C | Track AlwaysOn lifelog channel stop/destroy] ====================
++    const/4 v0, 0x3
++
++    const/4 v1, 0x0
++
++    invoke-static {v0, p0, v1, v1, v1}, Lcom/rayneo/customai/CustomAiHooks;->onAlwaysOnEvent(ILjava/lang/Object;Ljava/lang/Object;II)V
++    # ==================== [RAYNEO_CUSTOM_AI_MOD END : MOD-08C] ====================
++
+ 
+     invoke-direct {p0}, Lcom/rayneo/airuntime/controller/AlwaysOnController;->nativeStopWorkflow()Z
+ 
+     move-result p0
+
+
+### MOD-10: com/rayneo/airuntime/bridge/AudioRecorderBridge$AudioRecorderAdapter.smali
+--- orig/AudioRecorderBridge$AudioRecorderAdapter.smali
++++ patched/AudioRecorderBridge$AudioRecorderAdapter.smali
+@@ -132,9 +132,18 @@
+     return-void
+ .end method
+ 
+ .method public final notifyRecordDataWithVpu([BZ)V
+-    .registers 4
++    .registers 5
++
++    # ==================== [RAYNEO_CUSTOM_AI_MOD START : MOD-10B | Read-only tap of AlwaysOn 0xA3 audio frames (with VPU flag) for standby shadow ASR] ====================
++    const/16 v0, 0x8
++
++    const/4 v1, 0x0
++
++    invoke-static {v0, p1, v1, p2, v1}, Lcom/rayneo/customai/CustomAiHooks;->onAlwaysOnEvent(ILjava/lang/Object;Ljava/lang/Object;II)V
++    # ==================== [RAYNEO_CUSTOM_AI_MOD END : MOD-10B] ====================
++
+ 
+     const-string v0, "audio"
+ 
+     invoke-static {p1, v0}, Lkotlin/jvm/internal/r;->f(Ljava/lang/Object;Ljava/lang/String;)V
+@@ -152,9 +161,18 @@
+     return-void
+ .end method
+ 
+ .method public final notifyRecordDataWithVpuVad([BZZ)V
+-    .registers 5
++    .registers 6
++
++    # ==================== [RAYNEO_CUSTOM_AI_MOD START : MOD-10A | Read-only tap of AlwaysOn 0xA3 audio frames (with VPU+VAD flags) for standby shadow ASR] ====================
++    const/4 v0, 0x7
++
++    const/4 v1, 0x0
++
++    invoke-static {v0, p1, v1, p2, p3}, Lcom/rayneo/customai/CustomAiHooks;->onAlwaysOnEvent(ILjava/lang/Object;Ljava/lang/Object;II)V
++    # ==================== [RAYNEO_CUSTOM_AI_MOD END : MOD-10A] ====================
++
+ 
+     const-string v0, "audio"
+ 
+     invoke-static {p1, v0}, Lkotlin/jvm/internal/r;->f(Ljava/lang/Object;Ljava/lang/String;)V
+
+
 ### MOD-05: com/rayneo/rayneo_venus_sdk_plugin/r4.smali
 --- orig/r4.smali
 +++ patched/r4.smali
@@ -630,5 +814,26 @@
      invoke-virtual {p0}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
  
      invoke-static {p1}, Ljm0/g0;->d(Ljava/lang/String;)Ljava/lang/String;
+ 
+
+
+### MOD-09: km0/q.smali
+--- orig/q.smali
++++ patched/q.smali
+@@ -1274,8 +1274,15 @@
+ 
+     :cond_2e
+     iget-boolean v2, v0, Lkm0/q;->K:Z
+ 
++    # ==================== [RAYNEO_CUSTOM_AI_MOD START : MOD-09 | Override AlwaysOn 0xA8 inRealtimePage=true when Sing-Along Fast Realtime is enabled] ====================
++    invoke-static {v0, v2}, Lcom/rayneo/customai/CustomAiHooks;->resolveAlwaysOnRealtimeFlag(Ljava/lang/Object;Z)Z
++
++    move-result v2
++    # ==================== [RAYNEO_CUSTOM_AI_MOD END : MOD-09] ====================
++
++
+     sget-object v5, Lcom/rayneo/rayneo_venus_sdk_plugin/z1;->a:Lcom/rayneo/rayneo_venus_sdk_plugin/z1;
+ 
+     invoke-virtual {v5}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
  
 

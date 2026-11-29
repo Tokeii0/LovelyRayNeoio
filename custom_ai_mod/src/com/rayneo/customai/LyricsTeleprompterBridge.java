@@ -90,6 +90,7 @@ public final class LyricsTeleprompterBridge {
     private static final int SESSION_STARTING_CUEING = 3;
     private static final int SESSION_ACTIVE = 4;
     private static final int SESSION_PAUSED = 5;
+    private static final int SESSION_WAITING_CONFLICT = 6;
 
     // HUD layout constants matching official RayNeo iO Teleprompter wire protocol
     // CRITICAL: countdown MUST be >= 3 (official default = 3); countdown=0 causes SmallCore RTOS timer assert freeze!
@@ -109,6 +110,7 @@ public final class LyricsTeleprompterBridge {
     private static final long TICK_IDLE_MS = 1800L;
     private static final long LYRIC_LEAD_COMPENSATION_MS = 120L;
     private static final long HANDSHAKE_TIMEOUT_MS = 9000L;
+    private static final long CONFLICT_CONFIRM_TIMEOUT_MS = 18000L;
     private static final long CUEING_SETTLE_DELAY_MS = 550L;
     private static final long TRACK_SWITCH_STOP_SETTLE_MS = 650L;
     private static final long POST_COUNTDOWN_GUARD_MS = (HUD_COUNTDOWN * 1000L) + 350L;
@@ -339,6 +341,10 @@ public final class LyricsTeleprompterBridge {
     private static LyricsManuscript activeManuscript;
     private static LyricsManuscript customOverrideManuscript;
     private static String customOverrideBaselineTrackKey = "";
+    private static volatile LyricsManuscript singAlongManuscript;
+    private static long singAlongAnchorSongMs = 0L;
+    private static long singAlongAnchorUptimeMs = 0L;
+    private static long singAlongEndSongMs = 0L;
     private static int sessionState = SESSION_IDLE;
     private static boolean sessionSnippetMode = false;
     private static int lastSentLineIdx = -1;
@@ -410,7 +416,14 @@ public final class LyricsTeleprompterBridge {
                 Application app = appContext;
                 if (app == null) return;
                 CustomAiConfig cfg = CustomAiConfig.load(app);
-                if (!cfg.syncLyricsToTeleprompter) {
+                if (!cfg.enableSingAlongLyrics && singAlongManuscript != null) {
+                    boolean wasSingAlong = (activeManuscript == singAlongManuscript);
+                    singAlongManuscript = null;
+                    if (wasSingAlong) {
+                        stopSessionOnGlasses("哼歌识词开关已关闭");
+                    }
+                }
+                if (!cfg.syncLyricsToTeleprompter && singAlongManuscript == null) {
                     stopSessionOnGlasses("开关已关闭");
                     lastStatusSummary = "已关闭";
                 } else {
@@ -437,6 +450,7 @@ public final class LyricsTeleprompterBridge {
             public void run() {
                 customOverrideManuscript = null;
                 customOverrideBaselineTrackKey = "";
+                singAlongManuscript = null;
                 stoppedByGlassesTrackKey = "";
                 foreignTeleprompterActive = false;
                 backoffUntilUptimeMs = 0L;
@@ -503,6 +517,115 @@ public final class LyricsTeleprompterBridge {
             }
         });
         return "已将《" + noteMs.title + "》（共 " + noteMs.lines.length + " 行）加入眼镜提词器推送队列";
+    }
+
+    /**
+     * Returns the currently active sing-along manuscript (if any) so SingAlongLyricsEngine
+     * can perform 0ms local same-song verification without triggering spurious song switches.
+     */
+    public static LyricsManuscript getActiveSingAlongManuscript() {
+        return singAlongManuscript;
+    }
+
+    /**
+     * Returns true when an allowed music player is actively playing (takes priority over humming detection).
+     */
+    public static boolean isAllowedMusicPlaying(Context ctx) {
+        if (ctx == null) return false;
+        CustomAiConfig cfg = CustomAiConfig.load(ctx);
+        if (!cfg.syncLyricsToTeleprompter) return false;
+        SystemMediaBridge.TrackInfo t = getCurrentLyricsTrack(ctx, cfg);
+        return t != null && t.hasSong() && t.isPlaying();
+    }
+
+    /**
+     * Starts (or smoothly switches to) an auto-scrolling virtual-clock lyrics session anchored
+     * at the exact line the wearer just hummed/sang.
+     */
+    public static void startSingAlongSession(
+            final Context ctx,
+            final LyricsManuscript ms,
+            final long anchorSongMs,
+            final long anchorUptimeMs
+    ) {
+        if (ms == null) return;
+        if (ctx != null && appContext == null && ctx.getApplicationContext() instanceof Application) {
+            init((Application) ctx.getApplicationContext());
+        }
+        Handler h = workerHandler;
+        if (h == null) return;
+        final long safeAnchorUptime = anchorUptimeMs > 0L ? anchorUptimeMs : SystemClock.uptimeMillis();
+        final long safeAnchorSong = Math.max(0L, anchorSongMs);
+        h.post(new Runnable() {
+            @Override
+            public void run() {
+                if (sessionState == SESSION_WAITING_CONFLICT) {
+                    // Glasses modal ("是否退出有问必答切换到提词板？") is currently waiting for user choice;
+                    // never re-push 0x02 on top of an active conflict dialog!
+                    Log.i(TAG, "Ignoring new sing-along push while glasses conflict modal is open");
+                    return;
+                }
+                customOverrideManuscript = null;
+                customOverrideBaselineTrackKey = "";
+                singAlongManuscript = ms;
+                singAlongAnchorSongMs = safeAnchorSong;
+                singAlongAnchorUptimeMs = safeAnchorUptime;
+                singAlongEndSongMs = computeSingAlongEndSongMs(ms, safeAnchorSong);
+                stoppedByGlassesTrackKey = "";
+                foreignTeleprompterActive = false;
+                backoffUntilUptimeMs = 0L;
+                handshakeAttempts = 0;
+                conflictRetried = false;
+                forcePushUntilUptimeMs = SystemClock.uptimeMillis() + 20000L;
+
+                if (sessionState != SESSION_IDLE && activeManuscript != null) {
+                    sendStopPacket(activeManuscript, computeCurrentPageOffset(activeManuscript, 0L));
+                    activeManuscript = null;
+                    resetSessionVars();
+                    backoffUntilUptimeMs = SystemClock.uptimeMillis() + TRACK_SWITCH_STOP_SETTLE_MS;
+                    scheduleTick(TRACK_SWITCH_STOP_SETTLE_MS + 40L);
+                } else {
+                    activeManuscript = null;
+                    onWorkerTick();
+                }
+            }
+        });
+    }
+
+    public static void stopSingAlongSession(final String reason) {
+        Handler h = workerHandler;
+        if (h == null) {
+            singAlongManuscript = null;
+            return;
+        }
+        h.post(new Runnable() {
+            @Override
+            public void run() {
+                LyricsManuscript curSa = singAlongManuscript;
+                singAlongManuscript = null;
+                if (curSa != null && activeManuscript == curSa && sessionState != SESSION_IDLE) {
+                    stopSessionOnGlasses(reason != null ? reason : "哼歌识词已停止");
+                }
+            }
+        });
+    }
+
+    private static long computeSingAlongVirtualPosMs(long nowUptimeMs) {
+        long elapsed = Math.max(0L, nowUptimeMs - singAlongAnchorUptimeMs);
+        return singAlongAnchorSongMs + elapsed;
+    }
+
+    private static long computeSingAlongEndSongMs(LyricsManuscript ms, long anchorSongMs) {
+        long lastTs = anchorSongMs;
+        if (ms != null && ms.lineTimesMs != null && ms.lineTimesMs.length > 0) {
+            for (int i = ms.lineTimesMs.length - 1; i >= 0; i--) {
+                if (ms.lineTimesMs[i] > lastTs) {
+                    lastTs = ms.lineTimesMs[i];
+                    break;
+                }
+            }
+        }
+        return Math.max(anchorSongMs + 15000L, lastTs + 6000L);
     }
 
     /**
@@ -586,6 +709,7 @@ public final class LyricsTeleprompterBridge {
         if (cmd == CMD_DISABLE_SYNC) {
             cfg.syncLyricsToTeleprompter = false;
             cfg.save(ctx);
+            stopSingAlongSession("语音关闭歌词");
             onConfigChanged(ctx);
             if (logId > 0L) {
                 CustomAiCallLog.addEvent(logId, "LYRICS_SYNC_DISABLED");
@@ -915,6 +1039,112 @@ public final class LyricsTeleprompterBridge {
                 }
             }
 
+            // Handle virtual-clock Sing-Along lyrics session (yields automatically if an allowed music app starts playing!)
+            LyricsManuscript saMs = singAlongManuscript;
+            if (saMs != null) {
+                if (cfg.syncLyricsToTeleprompter && track != null && track.hasSong() && track.isPlaying()) {
+                    // Music player resumed -> yield cleanly to real MediaSession track
+                    singAlongManuscript = null;
+                } else if (!cfg.enableSingAlongLyrics) {
+                    singAlongManuscript = null;
+                    if (activeManuscript == saMs && sessionState != SESSION_IDLE) {
+                        stopSessionOnGlasses("哼歌识词开关已关闭");
+                    }
+                } else {
+                    if (foreignTeleprompterActive) {
+                        lastStatusSummary = "原生提词器使用中（已自动避让）";
+                        scheduleTick(TICK_IDLE_MS);
+                        return;
+                    }
+                    long nowSa = SystemClock.uptimeMillis();
+                    long virtualPosMs = computeSingAlongVirtualPosMs(nowSa) + LYRIC_LEAD_COMPENSATION_MS;
+                    if (virtualPosMs >= singAlongEndSongMs) {
+                        singAlongManuscript = null;
+                        if (activeManuscript == saMs && sessionState != SESSION_IDLE) {
+                            stopSessionOnGlasses("哼歌歌词已滚动至结尾");
+                        }
+                        lastStatusSummary = "🎤 哼歌歌词已播完：" + saMs.title;
+                        scheduleTick(TICK_IDLE_MS);
+                        return;
+                    }
+                    String devId = resolveConnectedGlassesDeviceId();
+                    if (devId.isEmpty()) {
+                        lastStatusSummary = "等待眼镜蓝牙连接（待投送哼歌歌词）…";
+                        scheduleTick(TICK_IDLE_MS);
+                        return;
+                    }
+                    if (activeManuscript != saMs) {
+                        if (sessionState != SESSION_IDLE && activeManuscript != null) {
+                            sendStopPacket(activeManuscript, computeCurrentPageOffset(activeManuscript, 0L));
+                            activeManuscript = null;
+                            resetSessionVars();
+                            backoffUntilUptimeMs = nowSa + TRACK_SWITCH_STOP_SETTLE_MS;
+                            scheduleTick(TRACK_SWITCH_STOP_SETTLE_MS + 40L);
+                            return;
+                        }
+                        activeManuscript = saMs;
+                        resetSessionVars();
+                        backoffUntilUptimeMs = 0L;
+                    }
+                    if (nowSa < backoffUntilUptimeMs) {
+                        scheduleTick(Math.min(1000L, Math.max(80L, backoffUntilUptimeMs - nowSa)));
+                        return;
+                    }
+                    if (sessionState == SESSION_IDLE) {
+                        startSessionForManuscript(activeManuscript, virtualPosMs, devId);
+                        scheduleTick(TICK_ACTIVE_MS);
+                        return;
+                    }
+                    if (sessionState == SESSION_WAITING_CONFLICT) {
+                        // Calmly wait for user to confirm/cancel the glasses modal ("是否退出有问必答切换到提词板？")
+                        // NEVER re-send 0x02 while the modal is open!
+                        if (nowSa - stateEnteredUptimeMs > CONFLICT_CONFIRM_TIMEOUT_MS) {
+                            abortActiveAttemptAfterRejection("眼镜切换确认超时");
+                        } else {
+                            scheduleTick(1000L);
+                        }
+                        return;
+                    }
+                    if (sessionState == SESSION_STARTING
+                            || sessionState == SESSION_WAITING_FILE_SHARE
+                            || sessionState == SESSION_STARTING_CUEING) {
+                        if (sessionState == SESSION_STARTING_CUEING
+                                && !cueingStartScheduled
+                                && !cueingStartRetriedOnce
+                                && nowSa - stateEnteredUptimeMs > 2600L) {
+                            cueingStartRetriedOnce = true;
+                            sendCueingStartRequest(activeManuscript, devId);
+                        } else if (nowSa - stateEnteredUptimeMs > HANDSHAKE_TIMEOUT_MS) {
+                            if (handshakeAttempts < 2) {
+                                startSessionForManuscript(activeManuscript, virtualPosMs, devId);
+                            } else {
+                                abortActiveAttemptAfterRejection("哼歌握手超时放弃");
+                            }
+                        }
+                        scheduleTick(TICK_ACTIVE_MS);
+                        return;
+                    }
+                    if (sessionState == SESSION_ACTIVE) {
+                        if (nowSa < cueingReadyAtUptimeMs) {
+                            scheduleTick(Math.min(TICK_ACTIVE_MS, Math.max(60L, cueingReadyAtUptimeMs - nowSa)));
+                            return;
+                        }
+                        int lineIdx = activeManuscript.findCueLineIndex(virtualPosMs);
+                        if (lineIdx != lastSentLineIdx && (nowSa - lastProgressSentUptimeMs >= MIN_PROGRESS_INTERVAL_MS)) {
+                            sendProgressUpdatePacket(activeManuscript, lineIdx);
+                            lastSentLineIdx = lineIdx;
+                            lastProgressSentUptimeMs = nowSa;
+                            String curLine = (lineIdx >= 0 && lineIdx < activeManuscript.lines.length)
+                                    ? activeManuscript.lines[lineIdx] : "";
+                            lastStatusSummary = "🎤 哼歌同步：" + activeManuscript.title
+                                    + (curLine.isEmpty() ? "" : (" · " + curLine));
+                        }
+                    }
+                    scheduleTick(TICK_ACTIVE_MS);
+                    return;
+                }
+            }
+
             if (!cfg.syncLyricsToTeleprompter) {
                 if (sessionState != SESSION_IDLE) {
                     stopSessionOnGlasses("配置已关闭");
@@ -1020,6 +1250,16 @@ public final class LyricsTeleprompterBridge {
             if (sessionState == SESSION_IDLE) {
                 startSessionForManuscript(activeManuscript, interpPosMs, deviceId);
                 scheduleTick(TICK_ACTIVE_MS);
+                return;
+            }
+
+            if (sessionState == SESSION_WAITING_CONFLICT) {
+                // Calmly wait for user confirmation on glasses modal; never spam 0x02!
+                if (now - stateEnteredUptimeMs > CONFLICT_CONFIRM_TIMEOUT_MS) {
+                    abortActiveAttemptAfterRejection("眼镜切换确认超时");
+                } else {
+                    scheduleTick(1000L);
+                }
                 return;
             }
 
@@ -1234,7 +1474,11 @@ public final class LyricsTeleprompterBridge {
         // the glasses land directly on the exact lyric line being sung at that moment!
         int lineIdx = ms.isCustomNote ? 0 : Math.max(0, Math.min(lastSentLineIdx, ms.lineByteOffsets.length - 1));
         Application app = appContext;
-        if (app != null && !ms.isCustomNote) {
+        if (singAlongManuscript != null && ms == singAlongManuscript) {
+            long targetMs = computeSingAlongVirtualPosMs(SystemClock.uptimeMillis())
+                    + (HUD_COUNTDOWN * 1000L + LYRIC_LEAD_COMPENSATION_MS);
+            lineIdx = ms.findCueLineIndex(targetMs);
+        } else if (app != null && !ms.isCustomNote) {
             SystemMediaBridge.TrackInfo liveTrack = getCurrentLyricsTrack(app, null);
             if (liveTrack != null && liveTrack.hasSong()
                     && normalizeTrackKey(liveTrack.title, liveTrack.artist).equals(ms.trackKey)) {
@@ -1365,24 +1609,56 @@ public final class LyricsTeleprompterBridge {
                         readyCode7ReceivedForAttempt = true;
                         scheduleCueingStartAfterPreviewSettle(attemptSeq, "code23_cached");
                     } else if (code == 2) {
-                        // Session rejected / aborted on glasses -> cancel pending fileShare fallback cleanly
-                        Log.w(TAG, "Glasses returned 0x02 code=2 (aborted/busy) -> resetting & backing off 4s");
-                        resetSessionVars();
-                        backoffUntilUptimeMs = SystemClock.uptimeMillis() + 4000L;
-                    } else if (isConflictCode(code) && !conflictRetried) {
-                        conflictRetried = true;
-                        Log.i(TAG, "Teleprompter conflict code=" + code + " -> sending conflict ack & retrying");
-                        String ackJson = buildConflictAckJson(activeManuscript.did);
-                        sendBleTeleprompter(
-                                encodeGlassesMsg(MSG_START, ackJson, null, 0),
-                                deviceId, true);
-                        resetSessionVars();
-                        scheduleTick(450L);
-                    } else if (code == 18 || code == 24) {
-                        // Folded temple legs / busy state
-                        resetSessionVars();
-                        backoffUntilUptimeMs = SystemClock.uptimeMillis() + BACKOFF_RETRY_MS;
-                        lastStatusSummary = "眼镜镜腿已折叠或界面占用";
+                        // Session rejected / cancelled on glasses (e.g. user chose NOT to exit Proactive AI)
+                        Log.w(TAG, "Glasses returned 0x02 code=2 (rejected/cancelled) -> aborting attempt cleanly");
+                        if (sessionState == SESSION_WAITING_CONFLICT || activeManuscript == singAlongManuscript) {
+                            abortActiveAttemptAfterRejection("眼镜端取消切换或拒绝启动(code=2)");
+                        } else {
+                            resetSessionVars();
+                            backoffUntilUptimeMs = SystemClock.uptimeMillis() + 4000L;
+                        }
+                    } else if (isConflictCode(code)) {
+                        // Glasses are in another foreground app (e.g. code=26 有问必答) and popped the switch dialog!
+                        // CRITICAL: Send ONE ack and enter SESSION_WAITING_CONFLICT — NEVER resetSessionVars() or
+                        // re-send 0x02, otherwise the glasses keep re-popping "是否退出有问必答切换到提词板？" in a loop!
+                        if (sessionState != SESSION_WAITING_CONFLICT && !conflictRetried) {
+                            conflictRetried = true;
+                            sessionState = SESSION_WAITING_CONFLICT;
+                            stateEnteredUptimeMs = SystemClock.uptimeMillis();
+                            lastStatusSummary = "等待眼镜端确认切换至提词板…";
+                            Log.i(TAG, "Teleprompter conflict code=" + code
+                                    + " -> sent single ack, calmly waiting up to 18s for glasses confirm/cancel");
+                            String ackJson = buildConflictAckJson(activeManuscript.did);
+                            sendBleTeleprompter(
+                                    encodeGlassesMsg(MSG_START, ackJson, null, 0),
+                                    deviceId, true);
+                            scheduleTick(1000L);
+                        } else {
+                            Log.i(TAG, "Ignoring duplicate conflict code=" + code + " while already waiting user confirm");
+                        }
+                    } else if (code == 24) {
+                        // Glasses emit a transient code=24 right as user confirms switching out of Proactive AI,
+                        // followed ~270ms later by code=1! Keep activeManuscript alive briefly instead of wiping it.
+                        if (sessionState == SESSION_WAITING_CONFLICT) {
+                            Log.i(TAG, "Transient 0x02 code=24 during conflict switch -> waiting briefly for code=1");
+                            stateEnteredUptimeMs = Math.min(stateEnteredUptimeMs,
+                                    SystemClock.uptimeMillis() - (CONFLICT_CONFIRM_TIMEOUT_MS - 3000L));
+                        } else if (activeManuscript == singAlongManuscript) {
+                            abortActiveAttemptAfterRejection("眼镜界面占用(code=24)");
+                        } else {
+                            resetSessionVars();
+                            backoffUntilUptimeMs = SystemClock.uptimeMillis() + BACKOFF_RETRY_MS;
+                            lastStatusSummary = "眼镜界面占用";
+                        }
+                    } else if (code == 18) {
+                        // Folded temple legs
+                        if (activeManuscript == singAlongManuscript) {
+                            abortActiveAttemptAfterRejection("眼镜镜腿已折叠(code=18)");
+                        } else {
+                            resetSessionVars();
+                            backoffUntilUptimeMs = SystemClock.uptimeMillis() + BACKOFF_RETRY_MS;
+                            lastStatusSummary = "眼镜镜腿已折叠";
+                        }
                     } else {
                         Log.w(TAG, "Unhandled 0x02 response code=" + code);
                     }
@@ -1445,14 +1721,18 @@ public final class LyricsTeleprompterBridge {
                         Log.i(TAG, "Teleprompter 0x03 cueing ACTIVE (code=" + code
                                 + ", countdown=" + HUD_COUNTDOWN + "s, did=" + activeManuscript.did + ")");
                         scheduleTick(POST_COUNTDOWN_GUARD_MS);
-                    } else if (isConflictCode(code) && !conflictRetried) {
-                        conflictRetried = true;
-                        String ackJson = buildConflictAckJson(activeManuscript.did);
-                        sendBleTeleprompter(
-                                encodeGlassesMsg(MSG_CUEING_START, ackJson, null, 0),
-                                deviceId, true);
-                        resetSessionVars();
-                        scheduleTick(450L);
+                    } else if (isConflictCode(code)) {
+                        if (sessionState != SESSION_WAITING_CONFLICT && !conflictRetried) {
+                            conflictRetried = true;
+                            sessionState = SESSION_WAITING_CONFLICT;
+                            stateEnteredUptimeMs = SystemClock.uptimeMillis();
+                            Log.i(TAG, "0x03 conflict code=" + code + " -> sent single ack, waiting user confirm");
+                            String ackJson = buildConflictAckJson(activeManuscript.did);
+                            sendBleTeleprompter(
+                                    encodeGlassesMsg(MSG_CUEING_START, ackJson, null, 0),
+                                    deviceId, true);
+                            scheduleTick(1000L);
+                        }
                     } else if (code == 5) {
                         // Glasses weren't in Preview yet -> retry smoothly
                         Log.w(TAG, "0x03 returned code=5 -> resetting to retry after 1.5s");
@@ -1524,7 +1804,12 @@ public final class LyricsTeleprompterBridge {
                                 deviceId, true);
                     }
                     if (activeManuscript != null) {
-                        if (activeManuscript.isCustomNote) {
+                        if (activeManuscript == singAlongManuscript) {
+                            String exitedKey = activeManuscript.trackKey;
+                            singAlongManuscript = null;
+                            activeManuscript = null;
+                            SingAlongLyricsEngine.onGlassesManuallyStopped(exitedKey);
+                        } else if (activeManuscript.isCustomNote) {
                             customOverrideManuscript = null;
                             customOverrideBaselineTrackKey = "";
                             activeManuscript = null;
@@ -1622,6 +1907,28 @@ public final class LyricsTeleprompterBridge {
         sendBleTeleprompter(
                 encodeGlassesMsg(MSG_STOP, json, null, 0),
                 deviceId, true);
+    }
+
+    private static void abortActiveAttemptAfterRejection(String reason) {
+        Log.i(TAG, "Aborting teleprompter push cleanly (" + reason + ")");
+        if (activeManuscript != null) {
+            if (activeManuscript == singAlongManuscript) {
+                String rejectedKey = activeManuscript.trackKey;
+                singAlongManuscript = null;
+                activeManuscript = null;
+                SingAlongLyricsEngine.onGlassesManuallyStopped(rejectedKey);
+            } else if (activeManuscript.isCustomNote) {
+                customOverrideManuscript = null;
+                customOverrideBaselineTrackKey = "";
+                activeManuscript = null;
+            } else {
+                stoppedByGlassesTrackKey = activeManuscript.trackKey;
+                activeManuscript = null;
+            }
+        }
+        resetSessionVars();
+        backoffUntilUptimeMs = SystemClock.uptimeMillis() + 5000L;
+        lastStatusSummary = "已取消切换（" + reason + "）";
     }
 
     private static void stopSessionOnGlasses(String reason) {

@@ -1,0 +1,42 @@
+--- orig/AudioRecorderBridge$AudioRecorderAdapter.smali
++++ patched/AudioRecorderBridge$AudioRecorderAdapter.smali
+@@ -132,9 +132,18 @@
+     return-void
+ .end method
+ 
+ .method public final notifyRecordDataWithVpu([BZ)V
+-    .registers 4
++    .registers 5
++
++    # ==================== [RAYNEO_CUSTOM_AI_MOD START : MOD-10B | Read-only tap of AlwaysOn 0xA3 audio frames (with VPU flag) for standby shadow ASR] ====================
++    const/16 v0, 0x8
++
++    const/4 v1, 0x0
++
++    invoke-static {v0, p1, v1, p2, v1}, Lcom/rayneo/customai/CustomAiHooks;->onAlwaysOnEvent(ILjava/lang/Object;Ljava/lang/Object;II)V
++    # ==================== [RAYNEO_CUSTOM_AI_MOD END : MOD-10B] ====================
++
+ 
+     const-string v0, "audio"
+ 
+     invoke-static {p1, v0}, Lkotlin/jvm/internal/r;->f(Ljava/lang/Object;Ljava/lang/String;)V
+@@ -152,9 +161,18 @@
+     return-void
+ .end method
+ 
+ .method public final notifyRecordDataWithVpuVad([BZZ)V
+-    .registers 5
++    .registers 6
++
++    # ==================== [RAYNEO_CUSTOM_AI_MOD START : MOD-10A | Read-only tap of AlwaysOn 0xA3 audio frames (with VPU+VAD flags) for standby shadow ASR] ====================
++    const/4 v0, 0x7
++
++    const/4 v1, 0x0
++
++    invoke-static {v0, p1, v1, p2, p3}, Lcom/rayneo/customai/CustomAiHooks;->onAlwaysOnEvent(ILjava/lang/Object;Ljava/lang/Object;II)V
++    # ==================== [RAYNEO_CUSTOM_AI_MOD END : MOD-10A] ====================
++
+ 
+     const-string v0, "audio"
+ 
+     invoke-static {p1, v0}, Lkotlin/jvm/internal/r;->f(Ljava/lang/Object;Ljava/lang/String;)V

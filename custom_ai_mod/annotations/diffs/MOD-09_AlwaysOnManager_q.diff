@@ -1,0 +1,18 @@
+--- orig/q.smali
++++ patched/q.smali
+@@ -1274,8 +1274,15 @@
+ 
+     :cond_2e
+     iget-boolean v2, v0, Lkm0/q;->K:Z
+ 
++    # ==================== [RAYNEO_CUSTOM_AI_MOD START : MOD-09 | Override AlwaysOn 0xA8 inRealtimePage=true when Sing-Along Fast Realtime is enabled] ====================
++    invoke-static {v0, v2}, Lcom/rayneo/customai/CustomAiHooks;->resolveAlwaysOnRealtimeFlag(Ljava/lang/Object;Z)Z
++
++    move-result v2
++    # ==================== [RAYNEO_CUSTOM_AI_MOD END : MOD-09] ====================
++
++
+     sget-object v5, Lcom/rayneo/rayneo_venus_sdk_plugin/z1;->a:Lcom/rayneo/rayneo_venus_sdk_plugin/z1;
+ 
+     invoke-virtual {v5}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
+ 

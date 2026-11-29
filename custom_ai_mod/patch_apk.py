@@ -108,6 +108,8 @@ STATIC_TARGET_CLASSES = {
     "MOD-03": ("com/rayneo/airuntime/controller/AssistantController.smali", "AssistantController"),
     "MOD-04": ("com/rayneo/airuntime/controller/AskAITask.smali", "AskAITask"),
     "MOD-06": ("com/rayneo/airuntime/controller/ASRTask.smali", "ASRTask"),
+    "MOD-08": ("com/rayneo/airuntime/controller/AlwaysOnController.smali", "AlwaysOnController"),
+    "MOD-10": ("com/rayneo/airuntime/bridge/AudioRecorderBridge$AudioRecorderAdapter.smali", "AudioRecorderAdapter"),
 }
 
 
@@ -788,6 +790,198 @@ def patch_caption_hub(src: str, hub_desc: str) -> str:
     )
 
 
+def _ensure_min_registers_and_inject(src: str, method_sig_regex: str, min_regs: int, block: str, label: str) -> str:
+    """Ensures the target method declares at least `min_regs` registers and injects `block` right after `.registers N`."""
+    pat = re.compile(rf"(\.method\s+[^\n]*{method_sig_regex}[\s\S]*?\.end method)")
+    m = pat.search(src)
+    if not m:
+        raise RuntimeError(f"Could not find method for {label}: {method_sig_regex}")
+    mbody = m.group(1)
+    rm = re.search(r"^(\s*\.registers\s+)(\d+)", mbody, flags=re.MULTILINE)
+    if not rm:
+        raise RuntimeError(f"Could not find .registers directive for {label}")
+    cur_regs = int(rm.group(2))
+    new_regs = max(cur_regs, min_regs)
+    patched = mbody[:rm.start()] + f"{rm.group(1)}{new_regs}\n\n{block}" + mbody[rm.end():]
+    return src[:m.start()] + patched + src[m.end():]
+
+
+def patch_always_on_controller(src: str) -> str:
+    # Unified CustomAiHooks;->onAlwaysOnEvent(ILjava/lang/Object;Ljava/lang/Object;II)V saves 6 method_id slots in classes4.dex!
+    # kind: 1=response, 2=start, 3=stop/destroy, 4=startResult, 5=error, 6=initWorkflow
+    evt = "Lcom/rayneo/customai/CustomAiHooks;->onAlwaysOnEvent(ILjava/lang/Object;Ljava/lang/Object;II)V"
+
+    # MOD-08A: nativeOnAlwaysOnResponse(RayNeoAlwaysOnResponse)V -> kind=1
+    block_8a = wrap_block(
+        "MOD-08A",
+        "Observe AlwaysOn lifelog ASR clauses for passive Sing-Along Lyrics detection",
+        "    const/4 v0, 0x1\n\n"
+        "    const/4 v1, 0x0\n\n"
+        f"    invoke-static {{v0, p0, p1, v1, v1}}, {evt}",
+    )
+    out = _ensure_min_registers_and_inject(
+        src,
+        r"private final nativeOnAlwaysOnResponse\(Lcom/rayneo/airuntime/controller/RayNeoAlwaysOnResponse;\)V",
+        4,
+        block_8a,
+        "MOD-08A AlwaysOnController.nativeOnAlwaysOnResponse",
+    )
+
+    # MOD-08B: startWorkflow()Z -> kind=2
+    block_8b = wrap_block(
+        "MOD-08B",
+        "Track AlwaysOn lifelog channel start for Sing-Along status display",
+        "    const/4 v0, 0x2\n\n"
+        "    const/4 v1, 0x0\n\n"
+        f"    invoke-static {{v0, p0, v1, v1, v1}}, {evt}",
+    )
+    out = _ensure_min_registers_and_inject(
+        out,
+        r"public final startWorkflow\(\)Z",
+        3,
+        block_8b,
+        "MOD-08B AlwaysOnController.startWorkflow",
+    )
+
+    # MOD-08C & MOD-08D: stopWorkflow()Z & destroyWorkflow()Z -> kind=3
+    for mod_id, sig in [("MOD-08C", r"public final stopWorkflow\(\)Z"), ("MOD-08D", r"public final destroyWorkflow\(\)Z")]:
+        blk = wrap_block(
+            mod_id,
+            "Track AlwaysOn lifelog channel stop/destroy",
+            "    const/4 v0, 0x3\n\n"
+            "    const/4 v1, 0x0\n\n"
+            f"    invoke-static {{v0, p0, v1, v1, v1}}, {evt}",
+        )
+        out = _ensure_min_registers_and_inject(out, sig, 3, blk, f"{mod_id} AlwaysOnController")
+
+    # MOD-08E: nativeOnStartResult(Z, String)V -> kind=4
+    block_8e = wrap_block(
+        "MOD-08E",
+        "Observe AlwaysOn startWorkflow result for Sing-Along diagnostics",
+        "    const/4 v0, 0x4\n\n"
+        "    const/4 v1, 0x0\n\n"
+        f"    invoke-static {{v0, p0, p2, p1, v1}}, {evt}",
+    )
+    out = _ensure_min_registers_and_inject(
+        out,
+        r"private final nativeOnStartResult\(ZLjava/lang/String;\)V",
+        5,
+        block_8e,
+        "MOD-08E AlwaysOnController.nativeOnStartResult",
+    )
+
+    # MOD-08F: nativeOnError(I, String)V -> kind=5
+    block_8f = wrap_block(
+        "MOD-08F",
+        "Observe AlwaysOn runtime errors for Sing-Along diagnostics",
+        "    const/4 v0, 0x5\n\n"
+        "    const/4 v1, 0x0\n\n"
+        f"    invoke-static {{v0, p0, p2, p1, v1}}, {evt}",
+    )
+    out = _ensure_min_registers_and_inject(
+        out,
+        r"private final nativeOnError\(ILjava/lang/String;\)V",
+        5,
+        block_8f,
+        "MOD-08F AlwaysOnController.nativeOnError",
+    )
+
+    # MOD-08G: initWorkflow(RayNeoAlwaysOnConfig, AlwaysOnResultListener)Z -> kind=6
+    block_8g = wrap_block(
+        "MOD-08G",
+        "Capture RayNeoAlwaysOnConfig server credentials for standby shadow streaming ASR",
+        "    const/4 v0, 0x6\n\n"
+        "    const/4 v1, 0x0\n\n"
+        f"    invoke-static {{v0, p0, p1, v1, v1}}, {evt}",
+    )
+    out = _ensure_min_registers_and_inject(
+        out,
+        r"public final initWorkflow\(Lcom/rayneo/airuntime/controller/RayNeoAlwaysOnConfig;Lcom/rayneo/airuntime/controller/AlwaysOnResultListener;\)Z",
+        5,
+        block_8g,
+        "MOD-08G AlwaysOnController.initWorkflow",
+    )
+    return out
+
+
+def patch_audio_recorder_adapter(src: str) -> str:
+    """
+    MOD-10: Read-only tap on AudioRecorderBridge$AudioRecorderAdapter.notifyRecordDataWithVpuVad /
+    notifyRecordDataWithVpu (exclusively called by AlwaysOnManager 0xA3 realtime audio ingress)
+    to feed standby shadow fast streaming ASR with 0 extra glasses power or BLE contention.
+    """
+    evt = "Lcom/rayneo/customai/CustomAiHooks;->onAlwaysOnEvent(ILjava/lang/Object;Ljava/lang/Object;II)V"
+
+    # MOD-10A: notifyRecordDataWithVpuVad([BZZ)V -> kind=7
+    block_10a = wrap_block(
+        "MOD-10A",
+        "Read-only tap of AlwaysOn 0xA3 audio frames (with VPU+VAD flags) for standby shadow ASR",
+        "    const/4 v0, 0x7\n\n"
+        "    const/4 v1, 0x0\n\n"
+        f"    invoke-static {{v0, p1, v1, p2, p3}}, {evt}",
+    )
+    out = _ensure_min_registers_and_inject(
+        src,
+        r"public final notifyRecordDataWithVpuVad\(\[BZZ\)V",
+        6,
+        block_10a,
+        "MOD-10A AudioRecorderAdapter.notifyRecordDataWithVpuVad",
+    )
+
+    # MOD-10B: notifyRecordDataWithVpu([BZ)V -> kind=8
+    block_10b = wrap_block(
+        "MOD-10B",
+        "Read-only tap of AlwaysOn 0xA3 audio frames (with VPU flag) for standby shadow ASR",
+        "    const/16 v0, 0x8\n\n"
+        "    const/4 v1, 0x0\n\n"
+        f"    invoke-static {{v0, p1, v1, p2, v1}}, {evt}",
+    )
+    out = _ensure_min_registers_and_inject(
+        out,
+        r"public final notifyRecordDataWithVpu\(\[BZ\)V",
+        5,
+        block_10b,
+        "MOD-10B AudioRecorderAdapter.notifyRecordDataWithVpu",
+    )
+    return out
+
+
+def patch_always_on_manager(src: str, mgr_desc: str) -> str:
+    """
+    MOD-09: Dynamically intercepts AlwaysOnManager's 0xA8 (phone_always_on_realtime_page_state)
+    sender so Sing-Along Fast Realtime mode keeps inRealtimePage=true for ~2-4s live streaming.
+    """
+    method_m = None
+    for m in re.finditer(r"(\.method public final ([a-zA-Z0-9_$]+)\(Ljava/lang/String;\)Z[\s\S]*?\.end method)", src):
+        if '"[AO_TRACE][A8_SEND_RESULT]' in m.group(1) and "SpeechTransportPayload;" in m.group(1):
+            method_m = m
+            break
+    if not method_m:
+        raise RuntimeError(f"Could not locate 0xA8 realtime sender (String)Z on {mgr_desc}")
+
+    mbody = method_m.group(1)
+    mname = method_m.group(2)
+    esc_desc = re.escape(mgr_desc)
+    # Match the exact iget-boolean right before SpeechTransportPayload construction
+    pat = re.compile(
+        rf"(iget-boolean\s+(v\d+|p\d+),\s*(v\d+|p\d+),\s*{esc_desc}->[a-zA-Z0-9_$]+:Z)(?=[\s\S]{{0,320}}SpeechTransportPayload;)"
+    )
+    fm = pat.search(mbody)
+    if not fm:
+        raise RuntimeError(f"Could not locate inRealtimePage iget-boolean in {mgr_desc}->{mname}(String)Z")
+
+    val_reg = fm.group(2)
+    this_reg = fm.group(3)
+    block_9 = wrap_block(
+        "MOD-09",
+        "Override AlwaysOn 0xA8 inRealtimePage=true when Sing-Along Fast Realtime is enabled",
+        f"    invoke-static {{{this_reg}, {val_reg}}}, Lcom/rayneo/customai/CustomAiHooks;->resolveAlwaysOnRealtimeFlag(Ljava/lang/Object;Z)Z\n\n"
+        f"    move-result {val_reg}",
+    )
+    patched_body = mbody[:fm.end()] + "\n\n" + block_9 + mbody[fm.end():]
+    return src[:method_m.start()] + patched_body + src[method_m.end():]
+
+
 def locate_target_dex(apk_path: Path) -> tuple[list[str], str]:
     with zipfile.ZipFile(apk_path, "r") as zf:
         dex_names = sorted(
@@ -801,8 +995,11 @@ def locate_target_dex(apk_path: Path) -> tuple[list[str], str]:
             b"Lcom/rayneo/airuntime/controller/AssistantController;",
             b"Lcom/rayneo/airuntime/controller/AskAITask;",
             b"Lcom/rayneo/airuntime/controller/ASRTask;",
+            b"Lcom/rayneo/airuntime/controller/AlwaysOnController;",
+            b"Lcom/rayneo/airuntime/bridge/AudioRecorderBridge$AudioRecorderAdapter;",
             b"netproxy_http_request_finished",
             b"translateResult forward to glass skipped",
+            b"[AO_TRACE][A8_SEND_RESULT]",
         ]
         found = []
         for dn in dex_names:
@@ -862,6 +1059,31 @@ def discover_caption_hub_smali(smali_dirs: dict[str, Path]) -> tuple[str, str, s
     desc = f"L{no_ext};"
     short_name = f"CaptionHub_{cand.stem}"
     print(f"[OK] Dynamically discovered CaptionHub: {dn}:{rel_path} ({desc})")
+    return rel_path, short_name, desc
+
+
+def discover_always_on_manager_smali(smali_dirs: dict[str, Path]) -> tuple[str, str, str] | None:
+    """Scans baksmali directories to dynamically locate AlwaysOnManager (km0/q) for MOD-09 (0xA8)."""
+    hits: list[tuple[str, Path]] = []
+    anchor = '"[AO_TRACE][A8_SEND_RESULT]'
+    for dn, sdir in smali_dirs.items():
+        for cand in sorted(sdir.rglob("*.smali")):
+            if "$" in cand.name:
+                continue
+            txt = cand.read_text(encoding="utf-8", errors="ignore")
+            if anchor in txt and "SpeechTransportPayload;" in txt:
+                hits.append((dn, cand))
+    if not hits:
+        print("[WARN] AlwaysOnManager (0xA8) not found in this APK; skipping optional MOD-09")
+        return None
+    if len(hits) != 1:
+        raise RuntimeError(f"Expected 1 AlwaysOnManager matching {anchor}, found {len(hits)}: {hits}")
+    dn, cand = hits[0]
+    rel_path = cand.relative_to(smali_dirs[dn]).as_posix()
+    no_ext = rel_path[:-6]
+    desc = f"L{no_ext};"
+    short_name = f"AlwaysOnManager_{cand.stem}"
+    print(f"[OK] Dynamically discovered AlwaysOnManager: {dn}:{rel_path} ({desc})")
     return rel_path, short_name, desc
 
 
@@ -1112,6 +1334,7 @@ def patch_apk(input_apk: Path, output_apk: Path) -> None:
 
         bridge_rel_path, bridge_short_name, bridge_dot_name, bridge_desc = discover_rayneo_net_bridge_smali(smali_dirs)
         cap_rel_path, cap_short_name, cap_desc = discover_caption_hub_smali(smali_dirs)
+        ao_mgr_info = discover_always_on_manager_smali(smali_dirs)
 
         target_classes = dict(STATIC_TARGET_CLASSES)
         target_classes["MOD-05"] = (bridge_rel_path, bridge_short_name)
@@ -1125,7 +1348,13 @@ def patch_apk(input_apk: Path, output_apk: Path) -> None:
             "MOD-05": lambda s: patch_rayneo_net_bridge(s, bridge_desc),
             "MOD-06": patch_asr_task,
             "MOD-07": lambda s: patch_caption_hub(s, cap_desc),
+            "MOD-08": patch_always_on_controller,
+            "MOD-10": patch_audio_recorder_adapter,
         }
+        if ao_mgr_info is not None:
+            ao_rel_path, ao_short_name, ao_desc = ao_mgr_info
+            target_classes["MOD-09"] = (ao_rel_path, ao_short_name)
+            patchers["MOD-09"] = lambda s: patch_always_on_manager(s, ao_desc)
 
         for dn, smali_dir in smali_dirs.items():
             dex_patched = False
