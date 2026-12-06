@@ -848,38 +848,52 @@ public final class SubtextGalgameEngine {
     public static final class CaptionHubHandles {
         public final Class<?> hubClass;
         public final Method staticForwardMethod;
-        public final Field modeHolderField; // Optional 1-level wrapper holder (e.g. v1.0.30+ jm0.b0.S -> am0.b)
-        public final Field modeEnumField;   // Enum field (e.g. TmkTranslateDeliveryMode) either on hubClass or modeHolderField
+        public final Field modeHolderField;   // Optional 1-level wrapper holder (e.g. v1.0.30 jm0.b0.S -> am0.b)
+        public final Field modeEnumField;     // Enum field with `boolean isTranscription` (e.g. v1.0.35 xl0.e0.O -> xl0.h)
         public final Field isTranscriptionField;
+        public final Field modeCategoryField; // Optional v1.0.35+ enum field (xl0.e0.T -> xl0.n: TRANSCRIPTION / TRANSLATION)
 
         private CaptionHubHandles(
                 Class<?> hubClass,
                 Method staticForwardMethod,
                 Field modeHolderField,
                 Field modeEnumField,
-                Field isTranscriptionField) {
+                Field isTranscriptionField,
+                Field modeCategoryField) {
             this.hubClass = hubClass;
             this.staticForwardMethod = staticForwardMethod;
             this.modeHolderField = modeHolderField;
             this.modeEnumField = modeEnumField;
             this.isTranscriptionField = isTranscriptionField;
+            this.modeCategoryField = modeCategoryField;
         }
 
         public boolean isTranscriptionOnlyMode(Object c0Instance) {
-            if (c0Instance == null || modeEnumField == null || isTranscriptionField == null) {
+            if (c0Instance == null) {
                 return false;
             }
-            try {
-                Object owner = c0Instance;
-                if (modeHolderField != null) {
-                    owner = modeHolderField.get(c0Instance);
-                    if (owner == null) return false;
-                }
-                Object modeEnum = modeEnumField.get(owner);
-                if (modeEnum != null) {
-                    return isTranscriptionField.getBoolean(modeEnum);
-                }
-            } catch (Throwable ignored) {}
+            if (modeEnumField != null && isTranscriptionField != null) {
+                try {
+                    Object owner = c0Instance;
+                    if (modeHolderField != null) {
+                        owner = modeHolderField.get(c0Instance);
+                    }
+                    if (owner != null) {
+                        Object modeEnum = modeEnumField.get(owner);
+                        if (modeEnum != null && isTranscriptionField.getBoolean(modeEnum)) {
+                            return true;
+                        }
+                    }
+                } catch (Throwable ignored) {}
+            }
+            if (modeCategoryField != null) {
+                try {
+                    Object cat = modeCategoryField.get(c0Instance);
+                    if (cat instanceof Enum && "TRANSCRIPTION".equals(((Enum<?>) cat).name())) {
+                        return true;
+                    }
+                } catch (Throwable ignored) {}
+            }
             return false;
         }
 
@@ -932,26 +946,32 @@ public final class SubtextGalgameEngine {
             Field foundHolderField = null;
             Field foundModeField = null;
             Field foundIsTransField = null;
+            Field foundCategoryField = null;
 
-            // Pass 1: Direct enum field on hubCls (RayNeo AI v1.0.25 and earlier)
+            // Pass 1: Direct enum fields on hubCls (v1.0.25 im0.c0 & v1.0.35 xl0.e0.O / xl0.e0.T)
             for (Field f : hubCls.getDeclaredFields()) {
                 if (Modifier.isStatic(f.getModifiers())) continue;
                 Class<?> ft = f.getType();
                 if (ft.isEnum()) {
-                    try {
-                        Field isTrans = ft.getDeclaredField("isTranscription");
-                        if (isTrans.getType() == boolean.class) {
-                            f.setAccessible(true);
-                            isTrans.setAccessible(true);
-                            foundModeField = f;
-                            foundIsTransField = isTrans;
-                            break;
-                        }
-                    } catch (NoSuchFieldException ignored) {}
+                    if (foundModeField == null) {
+                        try {
+                            Field isTrans = ft.getDeclaredField("isTranscription");
+                            if (isTrans.getType() == boolean.class) {
+                                f.setAccessible(true);
+                                isTrans.setAccessible(true);
+                                foundModeField = f;
+                                foundIsTransField = isTrans;
+                            }
+                        } catch (NoSuchFieldException ignored) {}
+                    }
+                    if (foundCategoryField == null && hasTranscriptionTranslationEnumConstants(ft)) {
+                        f.setAccessible(true);
+                        foundCategoryField = f;
+                    }
                 }
             }
 
-            // Pass 2: 1-level config holder field on hubCls (RayNeo AI v1.0.30+ jm0.b0.S -> am0.b.c -> TmkTranslateDeliveryMode)
+            // Pass 2: 1-level config holder field on hubCls (RayNeo AI v1.0.30 jm0.b0.S -> am0.b.c -> isTranscription)
             if (foundModeField == null) {
                 for (Field hf : hubCls.getDeclaredFields()) {
                     if (Modifier.isStatic(hf.getModifiers()) || hf.isSynthetic()) continue;
@@ -987,13 +1007,28 @@ public final class SubtextGalgameEngine {
             }
 
             CaptionHubHandles resolved = new CaptionHubHandles(
-                    hubCls, forwardMethod, foundHolderField, foundModeField, foundIsTransField);
+                    hubCls, forwardMethod, foundHolderField, foundModeField, foundIsTransField, foundCategoryField);
             cachedCaptionHandles = resolved;
             return resolved;
         } catch (Throwable t) {
             safeLogW("resolveCaptionHubHandles error: " + t.getMessage());
             return null;
         }
+    }
+
+    private static boolean hasTranscriptionTranslationEnumConstants(Class<?> enumCls) {
+        Object[] consts = enumCls.getEnumConstants();
+        if (consts == null || consts.length < 2) return false;
+        boolean hasTrans = false;
+        boolean hasTransl = false;
+        for (Object c : consts) {
+            if (c instanceof Enum) {
+                String n = ((Enum<?>) c).name();
+                if ("TRANSCRIPTION".equals(n)) hasTrans = true;
+                else if ("TRANSLATION".equals(n)) hasTransl = true;
+            }
+        }
+        return hasTrans && hasTransl;
     }
 
     // ==================== Prompt Builder, Parser & GALGAME Echo ====================

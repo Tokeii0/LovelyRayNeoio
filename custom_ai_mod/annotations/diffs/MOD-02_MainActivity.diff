@@ -1,6 +1,6 @@
 --- orig/MainActivity.smali
 +++ patched/MainActivity.smali
-@@ -138,8 +138,21 @@
+@@ -169,8 +169,21 @@
      const-string v0, "event"
  
      invoke-static {p1, v0}, Lkotlin/jvm/internal/r;->f(Ljava/lang/Object;Ljava/lang/String;)V
@@ -18,21 +18,21 @@
 +    # ==================== [RAYNEO_CUSTOM_AI_MOD END : MOD-02A] ====================
 +
 +
-     sget-object v0, Lan0/f;->a:Lan0/f;
+     sget-object v0, Lom0/j;->a:Lom0/j;
  
      invoke-virtual {v0}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
  
-@@ -671,8 +684,13 @@
-     .registers 4
+@@ -746,8 +759,13 @@
+     invoke-static {p0, v1, v2}, Lmm0/e;->b(Landroid/content/ContextWrapper;Landroid/content/res/Configuration;Ljava/lang/String;)V
  
-     invoke-super {p0}, Ldq0/d;->onResume()V
+     invoke-super {p0}, Lfp0/d;->onResume()V
  
 +    # ==================== [RAYNEO_CUSTOM_AI_MOD START : MOD-02B | Attach Draggable CustomAI Floating Badge] ====================
 +    invoke-static/range {p0 .. p0}, Lcom/rayneo/customai/CustomAiHooks;->onMainActivityResume(Landroid/app/Activity;)V
 +    # ==================== [RAYNEO_CUSTOM_AI_MOD END : MOD-02B] ====================
 +
 +
-     sget-object v0, Lym0/d;->a:Lym0/d;
+     sget-object v1, Lom0/j;->a:Lom0/j;
  
-     const-string v1, "ui.attached"
+     invoke-virtual {v1}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
  

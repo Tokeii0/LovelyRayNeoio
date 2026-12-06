@@ -1310,6 +1310,24 @@ public final class TestOpenAiClient {
         }
     }
 
+    public enum MockCaptionCategoryV1035 {
+        TRANSLATION,
+        TRANSCRIPTION
+    }
+
+    public static final class MockCaptionHubE0V1035 {
+        public MockCaptionModeEnum O = MockCaptionModeEnum.BILINGUAL_MODE;
+        public MockCaptionCategoryV1035 T = MockCaptionCategoryV1035.TRANSCRIPTION;
+        public final List<String> forwardedPayloads = java.util.Collections.synchronizedList(new ArrayList<String>());
+
+        public static void a(MockCaptionHubE0V1035 self, String jsonString) {
+            String out = CustomAiHooks.onCaptionForwardPayload(self, jsonString);
+            if (out != null) {
+                self.forwardedPayloads.add(out);
+            }
+        }
+    }
+
     public static final class MockCaptionHubB0V1030 {
         public volatile MockHolderAm0B S = new MockHolderAm0B(MockCaptionModeEnum.TRANSCRIPTION_ONLY_MODE);
         public final List<String> forwardedPayloads = java.util.Collections.synchronizedList(new ArrayList<String>());
@@ -1566,6 +1584,25 @@ public final class TestOpenAiClient {
                     "v1.0.30 complete task passes to official skill");
             assertEq("系统/硬件控制", CustomAiHooks.classifySkillOrRealtimeIntent("打开电子萌宠"),
                     "v1.0.30 lockscreen pet passes to official skill");
+
+            // 6f. RayNeo AI v1.0.35 dual-enum CaptionHub (xl0/e0.O + xl0/e0.T) & v1.0.35 official skills
+            MockCaptionHubE0V1035 hub1035 = new MockCaptionHubE0V1035();
+            SubtextGalgameEngine.CaptionHubHandles h1035 =
+                    SubtextGalgameEngine.resolveCaptionHubHandles(MockCaptionHubE0V1035.class);
+            assertEq(true, h1035 != null && h1035.isTranscriptionOnlyMode(hub1035),
+                    "v1.0.35 xl0/e0 detects T==TRANSCRIPTION even when O==LEGACY/BILINGUAL");
+            hub1035.T = MockCaptionCategoryV1035.TRANSLATION;
+            assertEq(false, h1035.isTranscriptionOnlyMode(hub1035),
+                    "v1.0.35 xl0/e0 returns false when O.isTranscription==false and T==TRANSLATION");
+            hub1035.O = MockCaptionModeEnum.TRANSCRIPTION_ONLY_MODE;
+            assertEq(true, h1035.isTranscriptionOnlyMode(hub1035),
+                    "v1.0.35 xl0/e0 returns true when O.isTranscription==true");
+            assertEq("系统/硬件控制", CustomAiHooks.classifySkillOrRealtimeIntent("开启屏幕智能感光"),
+                    "v1.0.35 smart auto-brightness passes to official skill");
+            assertEq("视觉/翻译/记忆", CustomAiHooks.classifySkillOrRealtimeIntent("打开翻译"),
+                    "v1.0.35 standalone translate entry passes to official skill");
+            assertEq("视觉/翻译/记忆", CustomAiHooks.classifySkillOrRealtimeIntent("切换翻译引擎"),
+                    "v1.0.35 switch translate engine passes to official skill");
         } finally {
             SubtextGalgameEngine.setTestConfigOverride(null);
             SubtextGalgameEngine.clearStateForTest();
