@@ -16,6 +16,7 @@ public final class CustomAiConfig {
 
     public static final String PREF_NAME = "rayneo_custom_ai_prefs";
     public static final String KEY_SYNC_LYRICS_TELEPROMPTER = "sync_lyrics_teleprompter";
+    public static final String KEY_LYRICS_OUTPUT_TARGET = "lyrics_output_target";
     public static final String KEY_LYRICS_DISPLAY_MODE = "lyrics_display_mode";
     public static final String KEY_LYRICS_APP_SCOPE = "lyrics_app_scope";
     public static final String KEY_LYRICS_ALLOWED_PACKAGES = "lyrics_allowed_packages";
@@ -27,6 +28,9 @@ public final class CustomAiConfig {
 
     public static final String SING_ALONG_ROLE_HOST = "host";
     public static final String SING_ALONG_ROLE_ALL = "all";
+
+    public static final String LYRICS_OUTPUT_RAPP = "rapp";
+    public static final String LYRICS_OUTPUT_TELEPROMPTER = "teleprompter";
 
     public static final String LYRICS_MODE_ORIGINAL = "original";
     public static final String LYRICS_MODE_BILINGUAL = "bilingual";
@@ -87,6 +91,7 @@ public final class CustomAiConfig {
     public boolean autoContinueAfterTts = false;
     public boolean passThroughOfficialSkills = true;
     public boolean syncLyricsToTeleprompter = false;
+    public String lyricsOutputTarget = LYRICS_OUTPUT_RAPP;
     public String lyricsDisplayMode = LYRICS_MODE_BILINGUAL;
     public String lyricsAppScope = LYRICS_APP_SCOPE_SELECTED;
     public String lyricsAllowedPackages = DEFAULT_LYRICS_ALLOWED_PACKAGES;
@@ -135,6 +140,8 @@ public final class CustomAiConfig {
         c.autoContinueAfterTts = sp.getBoolean("autoContinueAfterTts", false);
         c.passThroughOfficialSkills = sp.getBoolean("passThroughOfficialSkills", true);
         c.syncLyricsToTeleprompter = sp.getBoolean(KEY_SYNC_LYRICS_TELEPROMPTER, false);
+        c.lyricsOutputTarget = normalizeLyricsOutputTarget(
+                sp.getString(KEY_LYRICS_OUTPUT_TARGET, LYRICS_OUTPUT_RAPP));
         c.lyricsDisplayMode = normalizeLyricsMode(sp.getString(KEY_LYRICS_DISPLAY_MODE, LYRICS_MODE_BILINGUAL));
         c.lyricsAppScope = normalizeLyricsAppScope(sp.getString(KEY_LYRICS_APP_SCOPE, LYRICS_APP_SCOPE_SELECTED));
         c.lyricsAllowedPackages = sp.contains(KEY_LYRICS_ALLOWED_PACKAGES)
@@ -197,6 +204,7 @@ public final class CustomAiConfig {
                 .putBoolean("autoContinueAfterTts", autoContinueAfterTts)
                 .putBoolean("passThroughOfficialSkills", passThroughOfficialSkills)
                 .putBoolean(KEY_SYNC_LYRICS_TELEPROMPTER, syncLyricsToTeleprompter)
+                .putString(KEY_LYRICS_OUTPUT_TARGET, normalizeLyricsOutputTarget(lyricsOutputTarget))
                 .putString(KEY_LYRICS_DISPLAY_MODE, normalizeLyricsMode(lyricsDisplayMode))
                 .putString(KEY_LYRICS_APP_SCOPE, normalizeLyricsAppScope(lyricsAppScope))
                 .putString(KEY_LYRICS_ALLOWED_PACKAGES, normalizePackageCsv(lyricsAllowedPackages))
@@ -317,6 +325,7 @@ public final class CustomAiConfig {
         m.put("autoContinueAfterTts", autoContinueAfterTts);
         m.put("passThroughOfficialSkills", passThroughOfficialSkills);
         m.put(KEY_SYNC_LYRICS_TELEPROMPTER, syncLyricsToTeleprompter);
+        m.put(KEY_LYRICS_OUTPUT_TARGET, normalizeLyricsOutputTarget(lyricsOutputTarget));
         m.put(KEY_LYRICS_DISPLAY_MODE, normalizeLyricsMode(lyricsDisplayMode));
         m.put(KEY_LYRICS_APP_SCOPE, normalizeLyricsAppScope(lyricsAppScope));
         m.put(KEY_LYRICS_ALLOWED_PACKAGES, normalizePackageCsv(lyricsAllowedPackages));
@@ -364,6 +373,8 @@ public final class CustomAiConfig {
         c.passThroughOfficialSkills = readBool(m, "passThroughOfficialSkills", c.passThroughOfficialSkills);
         c.syncLyricsToTeleprompter = readBool(m, KEY_SYNC_LYRICS_TELEPROMPTER,
                 readBool(m, "syncLyricsToTeleprompter", c.syncLyricsToTeleprompter));
+        c.lyricsOutputTarget = normalizeLyricsOutputTarget(readStr(m, KEY_LYRICS_OUTPUT_TARGET,
+                readStr(m, "lyricsOutputTarget", c.lyricsOutputTarget)));
         c.lyricsDisplayMode = normalizeLyricsMode(readStr(m, KEY_LYRICS_DISPLAY_MODE,
                 readStr(m, "lyricsDisplayMode", c.lyricsDisplayMode)));
         c.lyricsAppScope = normalizeLyricsAppScope(readStr(m, KEY_LYRICS_APP_SCOPE,
@@ -475,6 +486,17 @@ public final class CustomAiConfig {
             sb.append(p);
         }
         return sb.toString();
+    }
+
+    public boolean isLyricsOutputRapp() {
+        return LYRICS_OUTPUT_RAPP.equals(normalizeLyricsOutputTarget(lyricsOutputTarget));
+    }
+
+    public static String normalizeLyricsOutputTarget(String raw) {
+        if (raw == null) return LYRICS_OUTPUT_RAPP;
+        String s = raw.trim().toLowerCase(Locale.ROOT);
+        if (LYRICS_OUTPUT_TELEPROMPTER.equals(s)) return LYRICS_OUTPUT_TELEPROMPTER;
+        return LYRICS_OUTPUT_RAPP;
     }
 
     public static String normalizeLyricsMode(String raw) {

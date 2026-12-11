@@ -84,7 +84,7 @@ public final class CustomAiHooks {
             "(天气|气温|温度|几度|多少度|下雨|下雪|刮风|台风|暴雨|防晒|紫外线|空气质量|雾霾|pm2\\.?5|湿度|穿什么衣服|要带伞|带伞吗"
                     + "|实时新闻|今日新闻|今天新闻|最新新闻|热搜|头条新闻|最新消息"
                     + "|联网|上网查|帮我搜一下|搜索一下|查一下.{0,15}(最新|今天|今日|现在|实时|价格|比分|结果|天气)"
-                    + "|股价|股票|大盘指数|汇率|金价|黄金.{0,4}多少|油价|比特币"
+                    + "|股价|股票|etf|基金行情|大盘指数|汇率|金价|黄金.{0,4}多少|油价|比特币"
                     + "|比分|赛程|比赛结果|航班|高铁票|限行|实时路况|堵不堵车)",
             Pattern.CASE_INSENSITIVE);
 
@@ -96,7 +96,8 @@ public final class CustomAiHooks {
                     + "|开始录音|停止录音|结束录音|打开录音"
                     + "|关机|重启眼镜|退下|退出语音|不用了|没事了|闭嘴|别说了"
                     + "|导音鳍|轻语模式|澎湃模式|标准模式|切换音效|播报通知|读一下通知|查看通知|勿扰模式|锁屏|息屏|截屏"
-                    + "|金矿猎手|电子萌宠|打开萌宠|息屏互动)"
+                    + "|金矿猎手|电子萌宠|打开萌宠|息屏互动"
+                    + "|办公搭子|打开办公搭子|workbuddy|豆包工作|千问办公|rayneo\\s*park|打开应用商店|打开应用市场)"
                     + "|^(再见|拜拜|退出)$",
             Pattern.CASE_INSENSITIVE);
 
@@ -106,7 +107,7 @@ public final class CustomAiHooks {
             Pattern.CASE_INSENSITIVE);
 
     private static final Pattern PAT_NAVIGATION_MAP = Pattern.compile(
-            "(导航到|导航去|开始导航|退出导航|结束导航|关闭导航|路线规划|去.{1,20}怎么走|离这里多远|还有多远|多久能到"
+            "(导航到|导航去|开始导航|步行导航|骑行导航|走路导航|退出导航|结束导航|关闭导航|路线规划|去.{1,20}怎么走|离这里多远|还有多远|多久能到"
                     + "|附近的.{1,12}|周边的.{1,12}|找一下附近|附近有什么|最近(的)?(加油站|洗手间|厕所|地铁站|公交站|停车场|便利店|医院|银行))",
             Pattern.CASE_INSENSITIVE);
 
@@ -114,7 +115,7 @@ public final class CustomAiHooks {
             "(拍一下看看|帮我看看这|看看这是什么|看一下这是什么|眼前是什么|前面是什么|帮我识别一下|看图识物"
                     + "|同声传译|打开同传|开启同传|打开实时翻译|打开翻译|启动翻译|开启翻译|关闭翻译|退出翻译|切换翻译引擎|面对面翻译"
                     + "|实时回溯|开启回溯|打开回溯|追回刚才|回溯刚才|live\\s*rewind"
-                    + "|我刚才放哪|我之前说过|查找我的记忆|搜索我的记忆)",
+                    + "|我刚才放哪|我之前说过|查找我的记忆|搜索我的记忆|记忆传送门|全天智记)",
             Pattern.CASE_INSENSITIVE);
 
     private static final Pattern PAT_CUSTOM_SKILL_FASTLANE = Pattern.compile(
@@ -274,6 +275,7 @@ public final class CustomAiHooks {
             CustomAiConfig cfg = CustomAiConfig.load(app);
             cfg.syncFlutterAskAiOverride(app);
             LyricsTeleprompterBridge.init(app);
+            LocalMediaBridgeServer.init(app);
             SubtextGalgameEngine.init(app);
             SingAlongLyricsEngine.init(app);
 
@@ -2330,7 +2332,7 @@ public final class CustomAiHooks {
         try {
             SingAlongLyricsEngine.onExternalRealtimeAsr(taskName, asr, finished);
         } catch (Throwable t) {
-            Log.w(TAG, "onExternalRealtimeAsr error: " + t.getMessage());
+            try { Log.w(TAG, "onExternalRealtimeAsr error: " + t.getMessage()); } catch (Throwable ignored) {}
         }
     }
 

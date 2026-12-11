@@ -7,6 +7,7 @@ import com.rayneo.customai.CustomAiCallLog;
 import com.rayneo.customai.CustomAiConfig;
 import com.rayneo.customai.CustomAiHooks;
 import com.rayneo.customai.JsonMini;
+import com.rayneo.customai.LocalMediaBridgeServer;
 import com.rayneo.customai.LyricsTeleprompterBridge;
 import com.rayneo.customai.McpSkillManager;
 import com.rayneo.customai.OpenAiApiClient;
@@ -43,6 +44,7 @@ public final class TestOpenAiClient {
         testCallLogLifecycle();
         testSkillIntentRouting();
         testLyricsAppAllowlistAndFiltering();
+        testLocalMediaBridgeServer();
 
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         int port = server.getAddress().getPort();
@@ -1603,6 +1605,18 @@ public final class TestOpenAiClient {
                     "v1.0.35 standalone translate entry passes to official skill");
             assertEq("视觉/翻译/记忆", CustomAiHooks.classifySkillOrRealtimeIntent("切换翻译引擎"),
                     "v1.0.35 switch translate engine passes to official skill");
+
+            // 6g. RayNeo AI v1.1.0 official skills (RayNeo Park, Office Buddy, ETF, Walking/Cycling Nav, Memory Portal)
+            assertEq("系统/硬件控制", CustomAiHooks.classifySkillOrRealtimeIntent("打开办公搭子"),
+                    "v1.1.0 Office Buddy passes to official skill");
+            assertEq("系统/硬件控制", CustomAiHooks.classifySkillOrRealtimeIntent("打开RayNeo Park"),
+                    "v1.1.0 RayNeo Park passes to official skill");
+            assertEq("天气/实时联网", CustomAiHooks.classifySkillOrRealtimeIntent("查一下沪深300 ETF行情"),
+                    "v1.1.0 ETF quote passes to official skill");
+            assertEq("地图/导航", CustomAiHooks.classifySkillOrRealtimeIntent("开启高德骑行导航"),
+                    "v1.1.0 cycling navigation passes to official skill");
+            assertEq("视觉/翻译/记忆", CustomAiHooks.classifySkillOrRealtimeIntent("打开记忆传送门"),
+                    "v1.1.0 memory portal passes to official skill");
         } finally {
             SubtextGalgameEngine.setTestConfigOverride(null);
             SubtextGalgameEngine.clearStateForTest();
@@ -1891,6 +1905,126 @@ public final class TestOpenAiClient {
                 saCfg, "故事的小皇瓜重生那年就飘着", "故事的小皇瓜重生那年就飘着", "故事的小皇瓜重生那年就飘着",
                 false, mockHost + "/sa_qq", mockHost + "/sa_ne");
         assertEq(null, rejectLlm, "Stage 2 NO response drops cleanly");
+    }
+
+    private static void testLocalMediaBridgeServer() {
+        // 1. CustomAiConfig output target normalization & JSON round-trip
+        assertEq(CustomAiConfig.LYRICS_OUTPUT_RAPP, CustomAiConfig.normalizeLyricsOutputTarget(null), "null->rapp");
+        assertEq(CustomAiConfig.LYRICS_OUTPUT_RAPP, CustomAiConfig.normalizeLyricsOutputTarget(""), "empty->rapp");
+        assertEq(CustomAiConfig.LYRICS_OUTPUT_RAPP, CustomAiConfig.normalizeLyricsOutputTarget("unknown"), "unknown->rapp");
+        assertEq(CustomAiConfig.LYRICS_OUTPUT_TELEPROMPTER, CustomAiConfig.normalizeLyricsOutputTarget("teleprompter"), "teleprompter");
+
+        CustomAiConfig defCfg = new CustomAiConfig();
+        assertEq(true, defCfg.isLyricsOutputRapp(), "default outputTarget is rapp");
+        defCfg.lyricsOutputTarget = CustomAiConfig.LYRICS_OUTPUT_TELEPROMPTER;
+        assertEq(false, defCfg.isLyricsOutputRapp(), "switched to teleprompter");
+        CustomAiConfig restored = CustomAiConfig.fromJsonString(defCfg.toJsonString());
+        assertEq(CustomAiConfig.LYRICS_OUTPUT_TELEPROMPTER, restored.lyricsOutputTarget, "outputTarget JSON roundtrip");
+
+        // 2. LocalMediaBridgeServer.routeRequest unit tests
+        final SystemMediaBridge.TrackInfo mockTrack = new SystemMediaBridge.TrackInfo();
+        mockTrack.packageName = SystemMediaBridge.PKG_NETEASE;
+        mockTrack.appName = "网易云音乐";
+        mockTrack.title = "晴天";
+        mockTrack.artist = "周杰伦";
+        mockTrack.album = "叶惠美";
+        mockTrack.playbackState = 3; // PlaybackState.STATE_PLAYING
+        mockTrack.positionMs = 42150L;
+        mockTrack.lastPositionUpdateElapsedMs = 0L; // deterministic for JVM test
+        mockTrack.durationMs = 269000L;
+        mockTrack.playbackSpeed = 1.0f;
+
+        final SystemMediaBridge.SongHint[] hintBox = new SystemMediaBridge.SongHint[] {
+                new SystemMediaBridge.SongHint(SystemMediaBridge.PKG_NETEASE, "186016", "", "晴天", "周杰伦")
+        };
+        final boolean[] enabledBox = new boolean[] { true };
+        final String[] lastAction = new String[] { "" };
+
+        LocalMediaBridgeServer.BridgeDataProvider provider = new LocalMediaBridgeServer.BridgeDataProvider() {
+            @Override
+            public String getOutputTarget() {
+                return enabledBox[0] ? CustomAiConfig.LYRICS_OUTPUT_RAPP : CustomAiConfig.LYRICS_OUTPUT_TELEPROMPTER;
+            }
+            @Override
+            public boolean isBridgeEnabled() { return enabledBox[0]; }
+            @Override
+            public boolean hasNotificationAccess() { return true; }
+            @Override
+            public SystemMediaBridge.TrackInfo queryCurrentTrack() { return mockTrack; }
+            @Override
+            public SystemMediaBridge.SongHint querySongHint() { return hintBox[0]; }
+            @Override
+            public boolean dispatchControl(String action) {
+                if ("toggle".equals(action) || "play".equals(action) || "pause".equals(action)
+                        || "next".equals(action) || "prev".equals(action)) {
+                    lastAction[0] = action;
+                    return true;
+                }
+                return false;
+            }
+        };
+
+        // /health
+        LocalMediaBridgeServer.HttpResponse health =
+                LocalMediaBridgeServer.routeRequest("GET", "/health", "", provider);
+        assertEq(200, health.statusCode, "health status");
+        Map<String, Object> hObj = JsonMini.parseObject(health.jsonBody);
+        assertEq(true, hObj.get("ok"), "health ok");
+        assertEq("LovelyRayNeoMediaBridge", hObj.get("bridge"), "health bridge name");
+        assertEq(28765, JsonMini.getInt(hObj, "port", 0), "health port");
+        assertEq("rapp", hObj.get("outputTarget"), "health outputTarget");
+
+        // /now-playing active with matching SongHint
+        LocalMediaBridgeServer.HttpResponse np =
+                LocalMediaBridgeServer.routeRequest("GET", "/now-playing", "", provider);
+        assertEq(200, np.statusCode, "now-playing status");
+        Map<String, Object> npObj = JsonMini.parseObject(np.jsonBody);
+        assertEq(true, npObj.get("active"), "now-playing active");
+        assertEq(true, npObj.get("playing"), "now-playing playing");
+        assertEq("网易云音乐", npObj.get("appName"), "now-playing appName");
+        assertEq("晴天", npObj.get("title"), "now-playing title");
+        assertEq("周杰伦", npObj.get("artist"), "now-playing artist");
+        assertEq(42150, JsonMini.getInt(npObj, "positionMs", -1), "now-playing positionMs");
+        assertEq("186016", npObj.get("hintSongId"), "now-playing matching hintSongId");
+
+        // /now-playing with mismatched SongHint clears hint fields
+        hintBox[0] = new SystemMediaBridge.SongHint(SystemMediaBridge.PKG_QQMUSIC, "", "0039MnYb", "稻香", "周杰伦");
+        Map<String, Object> npNoHint = JsonMini.parseObject(
+                LocalMediaBridgeServer.routeRequest("GET", "/now-playing", "", provider).jsonBody);
+        assertEq("", npNoHint.get("hintSongId"), "mismatched hint cleared");
+        assertEq("", npNoHint.get("hintSongMid"), "mismatched hintMid cleared");
+
+        // POST /control JSON & query param
+        LocalMediaBridgeServer.HttpResponse ctrlNext =
+                LocalMediaBridgeServer.routeRequest("POST", "/control", "{\"action\":\"next\"}", provider);
+        assertEq(200, ctrlNext.statusCode, "control next 200");
+        assertEq("next", lastAction[0], "control dispatched next");
+
+        LocalMediaBridgeServer.HttpResponse ctrlToggle =
+                LocalMediaBridgeServer.routeRequest("POST", "/control?action=toggle", "", provider);
+        assertEq(200, ctrlToggle.statusCode, "control toggle 200");
+        assertEq("toggle", lastAction[0], "control dispatched toggle");
+
+        LocalMediaBridgeServer.HttpResponse ctrlBad =
+                LocalMediaBridgeServer.routeRequest("POST", "/control", "{\"action\":\"explode\"}", provider);
+        assertEq(400, ctrlBad.statusCode, "invalid action 400");
+
+        // Teleprompter mode disables bridge
+        enabledBox[0] = false;
+        Map<String, Object> npOff = JsonMini.parseObject(
+                LocalMediaBridgeServer.routeRequest("GET", "/now-playing", "", provider).jsonBody);
+        assertEq(false, npOff.get("bridgeEnabled"), "teleprompter mode disables bridge");
+        assertEq(false, npOff.get("active"), "teleprompter mode reports inactive");
+        assertEq("teleprompter", npOff.get("outputTarget"), "teleprompter outputTarget");
+
+        Map<String, Object> ctrlOff = JsonMini.parseObject(
+                LocalMediaBridgeServer.routeRequest("POST", "/control", "{\"action\":\"pause\"}", provider).jsonBody);
+        assertEq("BRIDGE_DISABLED", ctrlOff.get("error"), "control disabled in teleprompter mode");
+
+        // 404
+        LocalMediaBridgeServer.HttpResponse nf =
+                LocalMediaBridgeServer.routeRequest("GET", "/nonexistent", "", provider);
+        assertEq(404, nf.statusCode, "404 unknown route");
     }
 
     private static void writeSse(OutputStream os, String chunk) throws IOException {

@@ -4,7 +4,7 @@
 
 [![Platform](https://img.shields.io/badge/Platform-Android%208.0%2B-3DDC84?logo=android&logoColor=white)](#)
 [![Protocols](https://img.shields.io/badge/OpenAI-%2Fv1%2Fchat%2Fcompletions%20%7C%20%2Fv1%2Fresponses-412991?logo=openai&logoColor=white)](#)
-[![Target](https://img.shields.io/badge/Tested%20Base-RayNeo%20AI%20v1.0.36-00B4D8)](#)
+[![Target](https://img.shields.io/badge/Tested%20Base-RayNeo%20AI%20v1.1.0-00B4D8)](#)
 [![License](https://img.shields.io/badge/License-AGPLv3%20%2B%20Commons%20Clause%20(%E7%A6%81%E6%AD%A2%E6%94%B6%E8%B4%B9%C2%B7%E5%BC%BA%E5%88%B6%E5%BC%80%E6%BA%90)-E63946)](./LICENSE)
 
 ---
@@ -19,6 +19,7 @@
 **LovelyRayNeoio** 采用 `com.rayneo.airuntime` **未混淆桥接层最小侵入拦截方案**，在不破坏原版任何体验的前提下把上述痛点一次性全部打通：
 
 - 🧠 **双协议自定义大模型自由切换**：原生支持 **`/v1/chat/completions`** 与 **`/v1/responses`**（均支持 SSE 流式输出与非流式 JSON），支持思考模型（`reasoning_effort` / `reasoning_content`）、多轮记忆长度调节、自定义请求头与系统提示词，自动注入设备当前本地时间与星期。
+- 🎶 **RayNeo Park 原生眼镜歌词 RApp（`lovely_lyrics_rapp/` + `LocalMediaBridgeServer`）**：零 3 秒倒计时直出原生 `540×220` 光学绿 HUD 歌词，内置插件本机回环桥接（仅监听 `127.0.0.1:28765`，经官方 `TcpSocket` 毫秒级同步网易云/QQ音乐等 20+ 白名单播放器，自动静音麦克风省电）；支持 **RayNeo iO 实体旋钮反向控播**（顺时针下一首、逆时针上一首、单击暂停/播放）、**双语/罗马音/三语/仅原词**切换、**北京时间（UTC+8）**常驻显示，以及全套定制 SVG 暗色控制台手机端界面；插件设置支持在 **「RApp 原生 HUD (推荐)」** 与 **「旧提词板通道」** 间一键互斥切换。
 - 🎙️ **100% 保留原版 ASR 与原版 TTS（不断流）**：继续使用雷鸟原生离线唤醒 + 高精度语音识别 + 官方 TTS 音色播报；内置 C++ 云端工作流干净停流与状态信号隔离机制，彻底根治长回复播报 3~4 个字自动断流的问题。
 - 🎤 **眼镜 HUD 音乐歌词与提词器毫秒级实时联动（支持双语译文 & 日语罗马音，`LyricsTeleprompterBridge`）**：打通系统 `MediaSession` 播放进度插值、网易云音乐 / QQ音乐高精度多轨 `.lrc` 解析引擎与 **雷鸟 io (`SmallCore`)** 蓝牙提词器真实线协议（动态反射解析 `CoreConnect` 通道，无惧 R8 混淆重排）：
   - **支持四档显示模式（双语 / 罗马音 / 三语 / 仅原词）**：内置 **「双语译文」**（默认，外语歌自动对齐中文翻译）、**「原词+罗马音」**（自动拉取网易云汉字注音 `romalrc`，QQ音乐播放日语歌时自动跨平台借用网易云罗马音，纯假名段落内置离线平文式罗马音转写兜底）、**「三语全显」**（原词 + `~ 罗马音` + `· 中文译文` 锚定同屏显示）与 **「仅原词」**；
@@ -82,7 +83,7 @@ flowchart TD
 3. **Android SDK**（配置 `ANDROID_HOME` 或 `ANDROID_SDK_ROOT`）：
    - `platforms;android-34`（或更高版本，如 `android-35` / `android-36`）
    - `build-tools;34.0.0`（或更高版本，需包含 `d8`、`zipalign`、`apksigner`）
-4. **官方原版安装包**：自行从雷鸟官方渠道下载 `RayNeo_AI_1.0.36.apk`（向下全兼容 `1.0.35` / `1.0.30` / `1.0.25` / `1.0.20` 及更新版本，**本仓库不包含任何官方 APK 文件**）。
+4. **官方原版安装包**：自行从雷鸟官方渠道下载 `RayNeo_AI_1.1.0.apk`（向下全兼容 `1.0.36` / `1.0.35` / `1.0.30` / `1.0.25` / `1.0.20` 及更新版本，**本仓库不包含任何官方 APK 文件**）。
 
 ---
 
@@ -95,23 +96,23 @@ git clone https://github.com/Tokeii0/LovelyRayNeoio.git
 cd LovelyRayNeoio
 ```
 
-将下载好的雷鸟官方原版 APK（例如 `RayNeo_AI_1.0.36.apk`）放到项目根目录或任意位置。
+将下载好的雷鸟官方原版 APK（例如 `RayNeo_AI_1.1.0.apk`）放到项目根目录或任意位置。
 
 ### 第二步：一键生成自定义 AI 版 APK
 
 - **方式 A（Windows 拖拽一键构建）**：  
-  直接鼠标按住 `RayNeo_AI_1.0.36.apk`，拖放到根目录的 **`upgrade_apk.bat`** 图标上松开即可。
+  直接鼠标按住 `RayNeo_AI_1.1.0.apk`，拖放到根目录的 **`upgrade_apk.bat`** 图标上松开即可。
 
 - **方式 B（跨平台命令行构建）**：
   ```bash
-  python custom_ai_mod/patch_apk.py RayNeo_AI_1.0.36.apk
+  python custom_ai_mod/patch_apk.py RayNeo_AI_1.1.0.apk
   ```
   构建脚本会自动完成：
   1. 编译 `com.rayneo.customai.*` 源码为独立追加 DEX（`CoreConnect` 蓝牙通道与 `CaptionHub` 字幕引擎均采用动态特征反射，无惧 R8 混淆重排）；
   2. 自动定位目标 DEX（含动态扫描定位 `MOD-05` 蓝牙桥接类、`MOD-07` 实时字幕控制器与 `MOD-09` 全天智记管理器）并注入 `MOD-01 ~ MOD-10` 钩子；
   3. 运行 `d8` 跨 DEX 联合字节码校验 + **全量 APK 跨 DEX 符号链接核验（确保 0 缺失类/字段/方法）**；
   4. 执行 Android 15+ 要求的 `zipalign -P 16`（16KB 页对齐）；
-  5. 若本地不存在 `custom_ai_mod/keys/rayneo_custom_ai.jks`，**首次运行会自动调用 `keytool` 生成你本地专属的签名密钥库** 并完成 V1+V2+V3 签名校验，最终在同目录输出 `RayNeo_AI_1.0.36_CustomAI.apk`。
+  5. 若本地不存在 `custom_ai_mod/keys/rayneo_custom_ai.jks`，**首次运行会自动调用 `keytool` 生成你本地专属的签名密钥库** 并完成 V1+V2+V3 签名校验，最终在同目录输出 `RayNeo_AI_1.1.0_CustomAI.apk`。
 
 > ⚠️ **请妥善保留生成的 `custom_ai_mod/keys/rayneo_custom_ai.jks`！**  
 > 只要后续升级继续使用同一个 `.jks` 签名，即可永远使用「覆盖安装」更新，无需卸载重配。
@@ -119,10 +120,10 @@ cd LovelyRayNeoio
 ### 第三步：安装到手机（首次安装 vs 后续更新）
 
 #### 1. 首次安装（从官方原版切换到 LovelyRayNeoio）
-由于自定义签名与雷鸟官方出厂签名不同，**仅第一次切换时**需要先卸载手机上的官方原版 App，然后安装构建出的 `RayNeo_AI_1.0.36_CustomAI.apk`：
+由于自定义签名与雷鸟官方出厂签名不同，**仅第一次切换时**需要先卸载手机上的官方原版 App，然后安装构建出的 `RayNeo_AI_1.1.0_CustomAI.apk`：
 
 ```bash
-adb install RayNeo_AI_1.0.36_CustomAI.apk
+adb install RayNeo_AI_1.1.0_CustomAI.apk
 ```
 
 安装后打开雷鸟 App：
@@ -133,7 +134,7 @@ adb install RayNeo_AI_1.0.36_CustomAI.apk
 之后每次修改代码或跟进雷鸟官方新版 APK 重新打包后，**严禁卸载旧包**，直接执行覆盖安装即可：
 
 ```bash
-adb install -r RayNeo_AI_1.0.36_CustomAI.apk
+adb install -r RayNeo_AI_1.1.0_CustomAI.apk
 ```
 （或将 APK 发到手机直接点击「覆盖更新」），**登录状态、雷鸟 io 蓝牙配对、自定义 API Key 与历史记录将 100% 原样保留！**
 

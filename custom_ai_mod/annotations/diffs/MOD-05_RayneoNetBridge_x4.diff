@@ -1,8 +1,8 @@
---- orig/r4.smali
-+++ patched/r4.smali
-@@ -2678,8 +2678,13 @@
+--- orig/x4.smali
++++ patched/x4.smali
+@@ -2670,8 +2670,13 @@
  
- .method public static l(Lcom/rayneo/rayneo_venus_sdk_plugin/r4;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;[BLjava/lang/String;I)V
+ .method public static l(Lcom/rayneo/rayneo_venus_sdk_plugin/x4;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;[BLjava/lang/String;I)V
      .registers 14
  
 +    # ==================== [RAYNEO_CUSTOM_AI_MOD START : MOD-05B | Observe RayneoNet low-level outbound/inbound frames & errors] ====================
@@ -14,11 +14,11 @@
  
      and-int/2addr p7, v0
  
-@@ -4324,8 +4329,17 @@
+@@ -4316,8 +4321,17 @@
  .end method
  
  .method public final F(Ljava/lang/String;Ljava/util/Map;)V
-     .registers 20
+     .registers 7
 +
 +    # ==================== [RAYNEO_CUSTOM_AI_MOD START : MOD-05 | Observe & intercept RayneoNet BLE events for Lyrics <-> Teleprompter real-time sync] ====================
 +    invoke-static/range {p0 .. p2}, Lcom/rayneo/customai/CustomAiHooks;->onRayneoNetEvent(Ljava/lang/Object;Ljava/lang/String;Ljava/util/Map;)Z
@@ -29,6 +29,6 @@
 +    # ==================== [RAYNEO_CUSTOM_AI_MOD END : MOD-05] ====================
 +
  
-     move-object/from16 v0, p0
+     const-string v0, "onRNAnalyticsEvent"
  
-     move-object/from16 v1, p1
+     invoke-virtual {p1, v0}, Ljava/lang/Object;->equals(Ljava/lang/Object;)Z

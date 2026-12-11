@@ -1,8 +1,8 @@
---- orig/e0.smali
-+++ patched/e0.smali
+--- orig/f0.smali
++++ patched/f0.smali
 @@ -616,8 +616,17 @@
  
- .method public static final a(Lxl0/e0;Ljava/lang/String;)V
+ .method public static final a(Lqm0/f0;Ljava/lang/String;)V
      .registers 5
  
 +    # ==================== [RAYNEO_CUSTOM_AI_MOD START : MOD-07 | Intercept Live Captions / Translate payload for Disco Elysium Subtext & GALGAME Options] ====================
@@ -16,5 +16,5 @@
 +
      invoke-virtual {p0}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
  
-     invoke-static {p1}, Lxl0/j0;->e(Ljava/lang/String;)Ljava/lang/String;
+     invoke-static {p1}, Lqm0/k0;->e(Ljava/lang/String;)Ljava/lang/String;
  

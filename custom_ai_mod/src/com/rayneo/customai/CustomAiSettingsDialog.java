@@ -494,6 +494,28 @@ public final class CustomAiSettingsDialog {
             }
         }
 
+        final String[] lyricsOutputValues = new String[]{
+                CustomAiConfig.LYRICS_OUTPUT_RAPP,
+                CustomAiConfig.LYRICS_OUTPUT_TELEPROMPTER
+        };
+        addFieldLabel(activity, cardSwitches, "歌词输出目标（二选一，避免 RApp 与旧提词板互相抢屏）", true);
+        final SegmentSelector segLyricsOutput = new SegmentSelector(
+                activity,
+                new String[]{"RApp 原生 HUD (推荐)", "旧提词板通道 (3秒倒计时)"},
+                11.5f
+        );
+        segLyricsOutput.setSelectedIndex(cfg.isLyricsOutputRapp() ? 0 : 1);
+        cardSwitches.addView(segLyricsOutput, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        final TextView tvBridgeStatus = new TextView(activity);
+        tvBridgeStatus.setTextColor(Color.rgb(110, 231, 183));
+        tvBridgeStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        tvBridgeStatus.setPadding(dp(activity, 2), dp(activity, 5), dp(activity, 2), dp(activity, 4));
+        tvBridgeStatus.setText(LocalMediaBridgeServer.getStatusSummary(activity));
+        cardSwitches.addView(tvBridgeStatus, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
         final String[] lyricsModeValues = new String[]{
                 CustomAiConfig.LYRICS_MODE_ORIGINAL,
                 CustomAiConfig.LYRICS_MODE_BILINGUAL,
@@ -517,11 +539,24 @@ public final class CustomAiSettingsDialog {
         cardSwitches.addView(segLyricsMode, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
+        segLyricsOutput.setOnChangedListener(new Runnable() {
+            @Override
+            public void run() {
+                CustomAiConfig immediate = CustomAiConfig.load(activity);
+                immediate.lyricsOutputTarget = lyricsOutputValues[segLyricsOutput.getSelectedIndex()];
+                immediate.save(activity);
+                LyricsTeleprompterBridge.onConfigChanged(activity);
+                tvBridgeStatus.setText(immediate.isLyricsOutputRapp()
+                        ? LocalMediaBridgeServer.getStatusSummary(activity)
+                        : "已切换至旧提词板通道（RApp 本机桥接已暂停让位）");
+            }
+        });
         swLyrics.setOnChangeListener(new Runnable() {
             @Override
             public void run() {
                 CustomAiConfig immediate = CustomAiConfig.load(activity);
                 immediate.syncLyricsToTeleprompter = swLyrics.isChecked();
+                immediate.lyricsOutputTarget = lyricsOutputValues[segLyricsOutput.getSelectedIndex()];
                 immediate.lyricsDisplayMode = lyricsModeValues[segLyricsMode.getSelectedIndex()];
                 immediate.save(activity);
                 LyricsTeleprompterBridge.onConfigChanged(activity);
@@ -1233,6 +1268,9 @@ public final class CustomAiSettingsDialog {
                 cfg.keepLocalHardwareControl = swKeepLocal.isChecked();
                 cfg.passThroughOfficialSkills = swSkills.isChecked();
                 cfg.syncLyricsToTeleprompter = swLyrics.isChecked();
+                int loIdx = segLyricsOutput.getSelectedIndex();
+                cfg.lyricsOutputTarget = (loIdx >= 0 && loIdx < lyricsOutputValues.length)
+                        ? lyricsOutputValues[loIdx] : CustomAiConfig.LYRICS_OUTPUT_RAPP;
                 int lmIdx = segLyricsMode.getSelectedIndex();
                 cfg.lyricsDisplayMode = (lmIdx >= 0 && lmIdx < lyricsModeValues.length)
                         ? lyricsModeValues[lmIdx] : CustomAiConfig.LYRICS_MODE_BILINGUAL;

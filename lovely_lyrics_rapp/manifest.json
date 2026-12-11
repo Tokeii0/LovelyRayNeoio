@@ -1,0 +1,28 @@
+{
+  "package": "com.tokeii.lovelylyrics",
+  "version": "0.5.0+8",
+  "name": "@string/app_name",
+  "lang": "system",
+  "icon": "res/app_icon.svg",
+  "scenes": {
+    "glasses": "always",
+    "phone": "flexible"
+  },
+  "permissions": [
+    "network",
+    "microphone",
+    "clipboard"
+  ],
+  "networkHosts": [
+    "127.0.0.1",
+    "music.163.com",
+    "interface.music.163.com",
+    "y.music.163.com",
+    "163cn.tv",
+    "c.y.qq.com",
+    "u.y.qq.com",
+    "i.y.qq.com",
+    "y.qq.com",
+    "c6.y.qq.com"
+  ]
+}

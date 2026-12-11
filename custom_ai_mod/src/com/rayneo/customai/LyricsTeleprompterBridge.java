@@ -423,9 +423,11 @@ public final class LyricsTeleprompterBridge {
                         stopSessionOnGlasses("哼歌识词开关已关闭");
                     }
                 }
-                if (!cfg.syncLyricsToTeleprompter && singAlongManuscript == null) {
-                    stopSessionOnGlasses("开关已关闭");
-                    lastStatusSummary = "已关闭";
+                if ((!cfg.syncLyricsToTeleprompter || cfg.isLyricsOutputRapp()) && singAlongManuscript == null) {
+                    stopSessionOnGlasses(cfg.isLyricsOutputRapp() ? "已切至 RApp 原生 HUD" : "开关已关闭");
+                    lastStatusSummary = cfg.isLyricsOutputRapp()
+                            ? "输出目标：RApp 原生 HUD (127.0.0.1:28765)"
+                            : "已关闭";
                 } else {
                     stoppedByGlassesTrackKey = "";
                     foreignTeleprompterActive = false;
@@ -1145,11 +1147,13 @@ public final class LyricsTeleprompterBridge {
                 }
             }
 
-            if (!cfg.syncLyricsToTeleprompter) {
+            if (!cfg.syncLyricsToTeleprompter || cfg.isLyricsOutputRapp()) {
                 if (sessionState != SESSION_IDLE) {
-                    stopSessionOnGlasses("配置已关闭");
+                    stopSessionOnGlasses(cfg.isLyricsOutputRapp() ? "已切至 RApp 原生 HUD" : "配置已关闭");
                 }
-                lastStatusSummary = "未启用";
+                lastStatusSummary = cfg.isLyricsOutputRapp()
+                        ? "输出目标：RApp 原生 HUD (127.0.0.1:28765)"
+                        : "未启用";
                 return;
             }
 
