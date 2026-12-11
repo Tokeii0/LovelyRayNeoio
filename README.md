@@ -19,7 +19,7 @@
 **LovelyRayNeoio** 采用 `com.rayneo.airuntime` **未混淆桥接层最小侵入拦截方案**，在不破坏原版任何体验的前提下把上述痛点一次性全部打通：
 
 - 🧠 **双协议自定义大模型自由切换**：原生支持 **`/v1/chat/completions`** 与 **`/v1/responses`**（均支持 SSE 流式输出与非流式 JSON），支持思考模型（`reasoning_effort` / `reasoning_content`）、多轮记忆长度调节、自定义请求头与系统提示词，自动注入设备当前本地时间与星期。
-- 🎶 **RayNeo Park 原生眼镜歌词 RApp（`lovely_lyrics_rapp/` + `LocalMediaBridgeServer`）**：零 3 秒倒计时直出原生 `540×220` 光学绿 HUD 歌词，内置插件本机回环桥接（仅监听 `127.0.0.1:28765`，经官方 `TcpSocket` 毫秒级同步网易云/QQ音乐等 20+ 白名单播放器，自动静音麦克风省电）；支持 **RayNeo iO 实体旋钮反向控播**（顺时针下一首、逆时针上一首、单击暂停/播放）、**双语/罗马音/三语/仅原词**切换、**北京时间（UTC+8）**常驻显示，以及全套定制 SVG 暗色控制台手机端界面；插件设置支持在 **「RApp 原生 HUD (推荐)」** 与 **「旧提词板通道」** 间一键互斥切换。
+- 🎶 **RayNeo Park 原生眼镜歌词 RApp（`lovely_lyrics_rapp/` + `LocalMediaBridgeServer`）**：零 3 秒倒计时直出原生 `540×220` 光学绿 HUD 歌词，内置插件本机回环桥接（仅监听 `127.0.0.1:28765`，经官方 `TcpSocket` 毫秒级同步网易云/QQ音乐等 20+ 白名单播放器，自动静音麦克风省电）；支持 **RayNeo iO 实体旋钮反向控播**（顺时针下一首、逆时针上一首、单击暂停/播放）、**双语/罗马音/三语/仅原词**切换、**北京时间（UTC+8）**常驻显示，以及全套定制 SVG 暗色控制台手机端界面；插件设置支持在 **「RApp 原生 HUD (推荐)」** 与 **「旧提词板通道」** 间一键互斥切换。完整架构与开发调试指南见 👉 **[RAPP_DEVELOPMENT_GUIDE.md](./RAPP_DEVELOPMENT_GUIDE.md)**。
 - 🎙️ **100% 保留原版 ASR 与原版 TTS（不断流）**：继续使用雷鸟原生离线唤醒 + 高精度语音识别 + 官方 TTS 音色播报；内置 C++ 云端工作流干净停流与状态信号隔离机制，彻底根治长回复播报 3~4 个字自动断流的问题。
 - 🎤 **眼镜 HUD 音乐歌词与提词器毫秒级实时联动（支持双语译文 & 日语罗马音，`LyricsTeleprompterBridge`）**：打通系统 `MediaSession` 播放进度插值、网易云音乐 / QQ音乐高精度多轨 `.lrc` 解析引擎与 **雷鸟 io (`SmallCore`)** 蓝牙提词器真实线协议（动态反射解析 `CoreConnect` 通道，无惧 R8 混淆重排）：
   - **支持四档显示模式（双语 / 罗马音 / 三语 / 仅原词）**：内置 **「双语译文」**（默认，外语歌自动对齐中文翻译）、**「原词+罗马音」**（自动拉取网易云汉字注音 `romalrc`，QQ音乐播放日语歌时自动跨平台借用网易云罗马音，纯假名段落内置离线平文式罗马音转写兜底）、**「三语全显」**（原词 + `~ 罗马音` + `· 中文译文` 锚定同屏显示）与 **「仅原词」**；
@@ -219,7 +219,17 @@ LovelyRayNeoio/
 ├── LICENSE                             # AGPLv3 + Commons Clause 协议（严禁收费 · 强制开源）
 ├── README.md                           # 项目说明、构建安装与使用文档
 ├── MODIFICATION_GUIDE.md               # 逆向架构细节与注入点技术规范说明
+├── RAPP_DEVELOPMENT_GUIDE.md           # RayNeo Park RApp (LovelyLyrics) 与本机桥接开发指南
 ├── upgrade_apk.bat                     # Windows 拖拽 APK 一键打补丁脚本
+├── lovely_lyrics_rapp/                 # RayNeo Park 原生眼镜歌词 RApp (v0.5.0+8)
+│   ├── manifest.json                   # RApp 清单 (glasses: always, networkHosts 含 127.0.0.1)
+│   ├── res/icons/                      # 23 个定制矢量 SVG 图标 + app_icon.svg
+│   └── src/
+│       ├── lyrics/localBridgeClient.ts # 官方 TcpSocket 本机 127.0.0.1:28765 客户端
+│       ├── lyrics/store.ts             # 500ms 毫秒同步、智能麦克风让权与 UTC+8 北京时间中枢
+│       ├── lyrics/musicApi.ts          # 网易云 + QQ 音乐双库检索、译名清洗与原版打分
+│       ├── scenes/GlassesLyricsScene.ts# RayNeo iO 540x220 光学绿 HUD + SLP2 旋钮控播
+│       └── scenes/PhoneControlScene.ts # 暗色控制台手机界面 (SVG 矢量图标 · 零 Emoji)
 └── custom_ai_mod/
     ├── patch_apk.py                    # 跨平台自动化解包、编译、Smali 注入、D8 校验与重签名主脚本
     ├── annotations/
@@ -228,8 +238,9 @@ LovelyRayNeoio/
     ├── tools/lib/                      # 内置 baksmali / smali 3.0.9 依赖库
     ├── stubs/                          # airuntime 与 CoreConnect 编译期轻量接口桩（不打包进最终 DEX）
     ├── tests/
-    │   └── TestOpenAiClient.java       # 双协议 SSE/JSON、意图分流、媒体点歌、哼歌识词与提词器协议单元测试
+    │   └── TestOpenAiClient.java       # 双协议 SSE/JSON、意图分流、媒体点歌、哼歌识词、提词器与本地桥接单元测试
     └── src/com/rayneo/customai/
+        ├── LocalMediaBridgeServer.java # 本机回环 127.0.0.1:28765 HTTP/1.1 JSON 桥接服务端 (/health /now-playing /control)
         ├── CustomAiHooks.java          # 核心桥接调度器：系统播控 + 歌词联动 + 哼歌影子流 + 潜台词外挂 + 官方技能分流 + 自定义 LLM
         ├── SingAlongLyricsEngine.java  # 哼歌自动识词引擎：0-Token QQ/网易云双源全文打分 + 灰区快模型纠错 + VPU 抗误触 + 慢唱拼窗
         ├── AlwaysOnShadowAsr.java      # 全天智记待机影子实时转写引擎：0xA3 60ms Opus 只读分流 + 本地解码 + 懒加载独立 ASRTask
