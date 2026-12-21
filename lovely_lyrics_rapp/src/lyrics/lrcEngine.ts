@@ -395,8 +395,8 @@ export function createStandbySong(): ParsedSong {
   return {
     track: {
       id: 'standby-ready',
-      title: 'LovelyLyrics',
-      artist: '',
+      title: '歌词投屏',
+      artist: '作者 Tokeii · v0.0.1',
       album: '',
       durationMs: 60000,
       source: 'standby',
@@ -404,9 +404,9 @@ export function createStandbySong(): ParsedSong {
     lines: [
       {
         timeMs: 0,
-        orig: '等待音乐播放同步',
-        trans: '打开网易云 / QQ音乐自动推送歌词',
-        romaji: '也可手机搜歌或复制分享链接',
+        orig: '等待投屏歌词',
+        trans: '因官方SDK限制暂无法自动同步音频',
+        romaji: '可尝试分享音乐链接投屏歌词',
       },
     ],
     isPlainText: true,
@@ -415,7 +415,7 @@ export function createStandbySong(): ParsedSong {
 
 export function createDemoSong(): ParsedSong {
   const demoLrc = [
-    '[00:00.00]欢迎使用 LovelyLyrics 眼镜歌词提词',
+    '[00:00.00]欢迎使用 歌词投屏 (作者 Tokeii)',
     '[00:03.50]零倒计时直出 · 原生眼镜 HUD 高对比排版',
     '[00:07.50]故事的小黄花 从出生那年就飘着',
     '[00:12.50]童年的荡秋千 随记忆一直晃到现在',
@@ -428,7 +428,7 @@ export function createDemoSong(): ParsedSong {
   ].join('\n')
 
   const demoTrans = [
-    '[00:00.00]Welcome to LovelyLyrics Glasses HUD',
+    '[00:00.00]Welcome to 歌词投屏 by Tokeii',
     '[00:03.50]Instant launch · Zero 3s countdown · Bilingual & Romaji ready',
     '[00:07.50]The little yellow flower of our story, drifting since the year we were born',
     '[00:12.50]Childhood swings swaying through memory all the way to today',
@@ -442,8 +442,8 @@ export function createDemoSong(): ParsedSong {
     {
       id: 'demo-sunny-day',
       title: '晴天 (演示示例)',
-      artist: 'LovelyLyrics',
-      album: 'RayNeo Park HUD',
+      artist: 'Tokeii',
+      album: '歌词投屏',
       durationMs: 52000,
       source: 'demo',
     },

@@ -3,7 +3,7 @@ import type { DisplayMode } from '../lyrics/lrcEngine.ts'
 import { lyricsStore } from '../lyrics/store.ts'
 
 @AppFunction(
-  'LovelyLyrics 雷鸟眼镜歌词提词与音乐同步工具，当用户说我正在听某首歌、帮我显示歌词、换个版本、暂停继续、切换双语罗马音或同步剪贴板分享链接时直接调用',
+  '歌词投屏（作者 Tokeii）雷鸟眼镜歌词提词与音乐同步工具，当用户说我正在听某首歌、帮我显示歌词、换个版本、暂停继续、切换双语罗马音或同步剪贴板分享链接时直接调用',
 )
 export class LyricsAppFunctions {
   @AppToolDesc(

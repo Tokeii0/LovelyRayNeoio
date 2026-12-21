@@ -14,7 +14,7 @@ import {
 import { lyricsStore } from '../lyrics/store.ts'
 
 // RayNeo iO official optical see-through HUD palette:
-// Pure black (#000000 = optical transparent) + single-green emitter (#44FF66) with opacity tiers.
+// Pure black (#000000 = optical transparent) + single-green emitter (#44FF66) with crisp opacity tiers.
 const HUD_BG = 0x000000
 const HUD_GREEN = 0x44ff66
 
@@ -32,11 +32,10 @@ export class GlassesLyricsScene extends UIScene {
   private readonly viewportW = state(540)
   private readonly viewportH = state(220)
   private readonly contentW = state(508)
-  private readonly headerLeftW = state(286)
-  private readonly headerMidW = state(140)
-  private readonly headerClockW = state(66)
-  private readonly footerLeftW = state(308)
-  private readonly footerRightW = state(192)
+  private readonly headerTitleW = state(292)
+  private readonly headerRightW = state(208)
+  private readonly bottomLeftW = state(392)
+  private readonly bottomRightW = state(108)
 
   private touchStartX = 0
   private touchStartY = 0
@@ -56,16 +55,13 @@ export class GlassesLyricsScene extends UIScene {
     const cw = Math.max(200, w - 32)
     this.contentW.set(cw)
 
-    const clockW = 66
-    const midW = Math.min(144, Math.round(cw * 0.28))
-    const leftW = Math.max(96, cw - midW - clockW - 16)
-    this.headerClockW.set(clockW)
-    this.headerMidW.set(midW)
-    this.headerLeftW.set(leftW)
+    const hrw = Math.min(212, Math.round(cw * 0.42))
+    this.headerRightW.set(hrw)
+    this.headerTitleW.set(Math.max(100, cw - hrw - 8))
 
-    const frw = Math.min(200, Math.round(cw * 0.39))
-    this.footerRightW.set(frw)
-    this.footerLeftW.set(Math.max(100, cw - frw - 8))
+    const brw = Math.min(112, Math.round(cw * 0.22))
+    this.bottomRightW.set(brw)
+    this.bottomLeftW.set(Math.max(100, cw - brw - 8))
   }
 
   protected override onInputEvent(event: InputEvent): void {
@@ -102,6 +98,10 @@ export class GlassesLyricsScene extends UIScene {
         lyricsStore.cycleDisplayMode()
         return
       }
+      if (k === 'l') {
+        lyricsStore.cycleHudLayout()
+        return
+      }
       if (k === 'v') {
         lyricsStore.toggleVocalSync()
         return
@@ -135,29 +135,23 @@ export class GlassesLyricsScene extends UIScene {
   }
 
   protected override buildContent(): UI {
-    // Strictly tuned to RayNeo iO 540x220 safe area (508x204), min font 18px,
-    // pure #000000 background + #44FF66 single-green with crisp opacity hierarchy.
+    // Strictly 8 Text nodes (all height >= 24px, proven displayed=true on RayNeo iO firmware):
+    // - Zone 1 (24px): Play glyph + Song Title | Progress + Beijing Time (HH:MM)
+    // - Zone 2 (4 rich layered lyric lines): Prev (30%) -> HERO MAIN (100%) -> Sub/Next1 (64%) -> Upcoming (42%)
+    // - Zone 3 (24px): Look-ahead whisper / instant knob feedback | Compact source badge
     return Column({ align: 'center', justify: 'between' }, [
-      // Top Header (24px): Song Title | Progress/State | Beijing Time (HH:MM)
+      // Zone 1: Compact Telemetry Bar (2 Text nodes)
       Row({ align: 'center', justify: 'between' }, [
-        Text({ str: lyricsStore.hudHeaderLeft, maxLines: 1 }).style({
-          width: this.headerLeftW,
+        Text({ str: lyricsStore.hudTopTitle, maxLines: 1 }).style({
+          width: this.headerTitleW,
           height: 24,
           fontSize: 18,
           textColor: HUD_GREEN,
-          opacity: 0.45,
+          opacity: 0.55,
         }),
         Space(8),
-        Text({ str: lyricsStore.hudHeaderRight, maxLines: 1, align: 'end' }).style({
-          width: this.headerMidW,
-          height: 24,
-          fontSize: 18,
-          textColor: HUD_GREEN,
-          opacity: 0.4,
-        }),
-        Space(8),
-        Text({ str: lyricsStore.beijingTimeHM, maxLines: 1, align: 'end' }).style({
-          width: this.headerClockW,
+        Text({ str: lyricsStore.hudTopRight, maxLines: 1, align: 'end' }).style({
+          width: this.headerRightW,
           height: 24,
           fontSize: 18,
           textColor: HUD_GREEN,
@@ -165,10 +159,10 @@ export class GlassesLyricsScene extends UIScene {
         }),
       ]).style({ width: this.contentW, height: 24 }),
 
-      // Center Lyrics Stage (fits cleanly inside remaining 148px)
+      // Zone 2: Rich 4-Line Layered Lyrics Stage (4 Text nodes)
       Column({ align: 'center', justify: 'center' }, [
         Text({
-          str: lyricsStore.hudPrevLine,
+          str: lyricsStore.hudStagePrev,
           maxLines: 1,
           align: 'center',
           gravity: 'center',
@@ -177,7 +171,7 @@ export class GlassesLyricsScene extends UIScene {
           height: 24,
           fontSize: 18,
           textColor: HUD_GREEN,
-          opacity: 0.35,
+          opacity: 0.3,
         }),
         Space(4),
         Text({
@@ -193,7 +187,7 @@ export class GlassesLyricsScene extends UIScene {
         }),
         Space(4),
         Text({
-          str: lyricsStore.hudSubLine,
+          str: lyricsStore.hudStageLine3,
           maxLines: 1,
           align: 'center',
           gravity: 'center',
@@ -202,11 +196,11 @@ export class GlassesLyricsScene extends UIScene {
           height: 24,
           fontSize: lyricsStore.glassesSubFontSize,
           textColor: HUD_GREEN,
-          opacity: 0.65,
+          opacity: 0.64,
         }),
         Space(4),
         Text({
-          str: lyricsStore.hudNextLine,
+          str: lyricsStore.hudStageLine4,
           maxLines: 1,
           align: 'center',
           gravity: 'center',
@@ -215,26 +209,26 @@ export class GlassesLyricsScene extends UIScene {
           height: 24,
           fontSize: 18,
           textColor: HUD_GREEN,
-          opacity: 0.4,
+          opacity: 0.42,
         }),
       ]).style({ width: this.contentW }),
 
-      // Bottom Status Line (24px)
+      // Zone 3: Quiet Look-Ahead Whisper / Action Feedback Row (2 Text nodes)
       Row({ align: 'center', justify: 'between' }, [
-        Text({ str: lyricsStore.hudStatusText, maxLines: 1 }).style({
-          width: this.footerLeftW,
+        Text({ str: lyricsStore.hudBottomLeft, maxLines: 1 }).style({
+          width: this.bottomLeftW,
           height: 24,
           fontSize: 18,
           textColor: HUD_GREEN,
-          opacity: 0.45,
+          opacity: 0.34,
         }),
         Space(8),
-        Text({ str: lyricsStore.hudHintRight, maxLines: 1, align: 'end' }).style({
-          width: this.footerRightW,
+        Text({ str: lyricsStore.hudBottomRight, maxLines: 1, align: 'end' }).style({
+          width: this.bottomRightW,
           height: 24,
           fontSize: 18,
           textColor: HUD_GREEN,
-          opacity: 0.35,
+          opacity: 0.34,
         }),
       ]).style({ width: this.contentW, height: 24 }),
     ]).style({

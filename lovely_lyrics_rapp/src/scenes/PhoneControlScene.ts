@@ -35,6 +35,8 @@ const PALETTE = {
   muted: 0x8fa39b,
   subtle: 0x5c7068,
   badgeBg: 0x0e2a21,
+  noticeBg: 0x1b1811,
+  noticeAccent: 0xf0a54b,
 }
 
 export class PhoneControlScene extends UIScene {
@@ -60,7 +62,7 @@ export class PhoneControlScene extends UIScene {
   }
 
   protected override onCreate(): void {
-    void phoneShell.setPage('LovelyLyrics', false)
+    void phoneShell.setPage('歌词投屏', false)
     lyricsStore.refreshHud()
   }
 
@@ -158,6 +160,38 @@ export class PhoneControlScene extends UIScene {
             .onClick(() => lyricsStore.refreshLocalBridgeNow()),
         ]).style({ background: PALETTE.surface, borderRadius: 16 }),
 
+        Space(10),
+
+        // 0.5. Official SDK Limitation Notice & Author Attribution
+        Card({ width: this.cardW, padding: 14 }, [
+          Row({ align: 'center', justify: 'between' }, [
+            Row({ align: 'center' }, [
+              Image({ res: '@icons/info.svg', fit: 'fit' }).style({
+                width: 16,
+                height: 16,
+              }),
+              Space(6),
+              Text({ str: '使用声明', maxLines: 1 }).style({
+                fontSize: 13,
+                textColor: PALETTE.noticeAccent,
+              }),
+            ]),
+            Text({ str: 'v0.0.1 · 作者 Tokeii', maxLines: 1, align: 'end' }).style({
+              fontSize: 11,
+              textColor: PALETTE.muted,
+            }),
+          ]).style({ width: this.innerW }),
+          Space(6),
+          Text({
+            str: '因官方 SDK 限制，暂无法自动同步音频，可尝试分享音乐链接投屏歌词。',
+            maxLines: 3,
+          }).style({
+            width: this.innerW,
+            fontSize: 12,
+            textColor: PALETTE.ink,
+          }),
+        ]).style({ background: PALETTE.noticeBg, borderRadius: 14 }),
+
         Space(12),
 
         // 1. Hero Now-Playing & Live RayNeo iO Optical HUD Mirror Card
@@ -197,55 +231,74 @@ export class PhoneControlScene extends UIScene {
           // Live Optical HUD Stage (mirrors the real 540x220 green glasses emitter)
           Column({ align: 'center', justify: 'center' }, [
             Row({ align: 'center', justify: 'between' }, [
-              Text({ str: lyricsStore.modeLabel, maxLines: 1 }).style({
-                fontSize: 11,
-                textColor: PALETTE.subtle,
-              }),
-              Text({ str: lyricsStore.hudHeaderRight, maxLines: 1, align: 'end' }).style({
+              Row({ align: 'center' }, [
+                Image({ res: lyricsStore.hudStateIconRes, fit: 'fit' }).style({
+                  width: 14,
+                  height: 14,
+                }),
+                Space(6),
+                Text({ str: lyricsStore.modeLabel, maxLines: 1 }).style({
+                  fontSize: 11,
+                  textColor: PALETTE.muted,
+                }),
+              ]),
+              Text({ str: lyricsStore.hudTimeShort, maxLines: 1, align: 'end' }).style({
                 fontSize: 11,
                 textColor: PALETTE.muted,
               }),
             ]).style({ width: this.innerW }),
-            Space(10),
-            Text({
-              str: lyricsStore.hudMainLine,
-              maxLines: 2,
-              align: 'center',
-              gravity: 'center',
-            }).style({
-              width: this.innerW,
-              fontSize: 19,
-              textColor: PALETTE.hudGreen,
-            }),
-            Space(5),
-            Text({
-              str: lyricsStore.hudSubLine,
-              maxLines: 2,
-              align: 'center',
-              gravity: 'center',
-            }).style({
-              width: this.innerW,
-              fontSize: 13,
-              textColor: PALETTE.hudSub,
-            }),
-            Space(5),
-            Text({
-              str: lyricsStore.hudNextLine,
-              maxLines: 1,
-              align: 'center',
-              gravity: 'center',
-            }).style({
-              width: this.innerW,
-              fontSize: 12,
-              textColor: PALETTE.subtle,
-            }),
-            Space(10),
+            Space(6),
             Progress({ value: lyricsStore.hudProgress, min: 0, max: 100 }).style({
               width: this.innerW,
-              trackHeight: 3,
-              trackColor: 0x1b2b24,
-              fillColor: PALETTE.accent,
-              borderRadius: 2,
+              trackHeight: 2,
+              trackColor: 0x103018,
+              fillColor: PALETTE.hudGreen,
+              borderRadius: 1,
+            }),
+            Space(12),
+            Row({ align: 'center', justify: 'center' }, [
+              Text({ str: '' }).style({
+                width: lyricsStore.hudAccentW,
+                height: 36,
+                background: PALETTE.hudGreen,
+                borderRadius: 2,
+                opacity: lyricsStore.hudAccentOpacity,
+              }),
+              Space(lyricsStore.hudAccentGap),
+              Column({ align: 'center', justify: 'center' }, [
+                Text({
+                  str: lyricsStore.hudMainLine,
+                  maxLines: 2,
+                  align: lyricsStore.hudTextAlign,
+                  gravity: lyricsStore.hudTextGravity,
+                }).style({
+                  width: this.titleBlockW,
+                  fontSize: 18,
+                  textColor: PALETTE.hudGreen,
+                }),
+                Space(4),
+                Text({
+                  str: lyricsStore.hudSubLine,
+                  maxLines: 2,
+                  align: lyricsStore.hudTextAlign,
+                  gravity: lyricsStore.hudTextGravity,
+                }).style({
+                  width: this.titleBlockW,
+                  fontSize: 13,
+                  textColor: PALETTE.hudSub,
+                }),
+              ]),
+            ]).style({ width: this.innerW }),
+            Space(10),
+            Text({
+              str: lyricsStore.hudBottomLeft,
+              maxLines: 1,
+              align: lyricsStore.hudBottomAlign,
+            }).style({
+              width: this.innerW,
+              fontSize: 11,
+              textColor: PALETTE.subtle,
+              opacity: lyricsStore.hudBottomOpacity,
             }),
           ]).style({
             width: this.innerW,
@@ -743,40 +796,76 @@ export class PhoneControlScene extends UIScene {
               .onClick(() => lyricsStore.setDisplayMode('original')),
           ]).style({ width: this.innerW }),
           Space(8),
-          Row({ align: 'center', justify: 'between' }, [
-            Text({ str: '小字 22', align: 'center', gravity: 'center', maxLines: 1 })
-              .style({
-                width: this.thirdBtnW,
-                height: 36,
-                fontSize: 12,
-                textColor: lyricsStore.fontFgS,
-                background: lyricsStore.fontBgS,
-                borderRadius: 10,
-              })
-              .onClick(() => lyricsStore.applyFontPreset('S')),
+          // 3-Way Optical HUD Layout Selector (live switch on glasses)
+            Row({ align: 'center', justify: 'between' }, [
+              Text({ str: '多行歌词', align: 'center', gravity: 'center', maxLines: 1 })
+                .style({
+                  width: this.thirdBtnW,
+                  height: 36,
+                  fontSize: 12,
+                  textColor: lyricsStore.layoutFgStudio,
+                  background: lyricsStore.layoutBgStudio,
+                  borderRadius: 10,
+                })
+                .onClick(() => lyricsStore.setHudLayout('studio')),
+              Space(8),
+              Text({ str: '影院三行', align: 'center', gravity: 'center', maxLines: 1 })
+                .style({
+                  width: this.thirdBtnW,
+                  height: 36,
+                  fontSize: 12,
+                  textColor: lyricsStore.layoutFgCinema,
+                  background: lyricsStore.layoutBgCinema,
+                  borderRadius: 10,
+                })
+                .onClick(() => lyricsStore.setHudLayout('cinema')),
+              Space(8),
+              Text({ str: '纯净大字', align: 'center', gravity: 'center', maxLines: 1 })
+                .style({
+                  width: this.thirdBtnW,
+                  height: 36,
+                  fontSize: 12,
+                  textColor: lyricsStore.layoutFgPure,
+                  background: lyricsStore.layoutBgPure,
+                  borderRadius: 10,
+                })
+                .onClick(() => lyricsStore.setHudLayout('pure')),
+            ]).style({ width: this.innerW }),
             Space(8),
-            Text({ str: '标准 26', align: 'center', gravity: 'center', maxLines: 1 })
-              .style({
-                width: this.thirdBtnW,
-                height: 36,
-                fontSize: 12,
-                textColor: lyricsStore.fontFgM,
-                background: lyricsStore.fontBgM,
-                borderRadius: 10,
-              })
-              .onClick(() => lyricsStore.applyFontPreset('M')),
-            Space(8),
-            Text({ str: '大字 30', align: 'center', gravity: 'center', maxLines: 1 })
-              .style({
-                width: this.thirdBtnW,
-                height: 36,
-                fontSize: 12,
-                textColor: lyricsStore.fontFgL,
-                background: lyricsStore.fontBgL,
-                borderRadius: 10,
-              })
-              .onClick(() => lyricsStore.applyFontPreset('L')),
-          ]).style({ width: this.innerW }),
+            Row({ align: 'center', justify: 'between' }, [
+              Text({ str: '小字 22', align: 'center', gravity: 'center', maxLines: 1 })
+                .style({
+                  width: this.thirdBtnW,
+                  height: 36,
+                  fontSize: 12,
+                  textColor: lyricsStore.fontFgS,
+                  background: lyricsStore.fontBgS,
+                  borderRadius: 10,
+                })
+                .onClick(() => lyricsStore.applyFontPreset('S')),
+              Space(8),
+              Text({ str: '标准 26', align: 'center', gravity: 'center', maxLines: 1 })
+                .style({
+                  width: this.thirdBtnW,
+                  height: 36,
+                  fontSize: 12,
+                  textColor: lyricsStore.fontFgM,
+                  background: lyricsStore.fontBgM,
+                  borderRadius: 10,
+                })
+                .onClick(() => lyricsStore.applyFontPreset('M')),
+              Space(8),
+              Text({ str: '大字 30', align: 'center', gravity: 'center', maxLines: 1 })
+                .style({
+                  width: this.thirdBtnW,
+                  height: 36,
+                  fontSize: 12,
+                  textColor: lyricsStore.fontFgL,
+                  background: lyricsStore.fontBgL,
+                  borderRadius: 10,
+                })
+                .onClick(() => lyricsStore.applyFontPreset('L')),
+            ]).style({ width: this.innerW }),
         ]).style({ background: PALETTE.surface, borderRadius: 16 }),
 
         Space(12),
@@ -823,7 +912,17 @@ export class PhoneControlScene extends UIScene {
           }).style({ width: this.innerW, height: 220 }),
         ]).style({ background: PALETTE.surface, borderRadius: 16 }),
 
-        Space(28),
+        Space(14),
+        Text({
+          str: '歌词投屏 v0.0.1 · 作者 Tokeii',
+          align: 'center',
+          maxLines: 1,
+        }).style({
+          width: this.cardW,
+          fontSize: 11,
+          textColor: PALETTE.subtle,
+        }),
+        Space(24),
       ]).style({
         width: this.viewW,
         padding: 16,

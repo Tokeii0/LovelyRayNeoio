@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="211" viewBox="0 0 880 244" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="880" y2="244" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B1210"/>
+      <stop offset="100%" stop-color="#070B0A"/>
+    </linearGradient>
+    <linearGradient id="panelStroke" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#285042"/>
+      <stop offset="100%" stop-color="#132620"/>
+    </linearGradient>
+    <linearGradient id="accentPill" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#00E5A0"/>
+      <stop offset="100%" stop-color="#00B4D8"/>
+    </linearGradient>
+    <radialGradient id="greenAura" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0%" stop-color="#44FF66" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#44FF66" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Outer Showcase Frame -->
+  <rect x="0.75" y="0.75" width="878.5" height="242.5" rx="18" fill="url(#bg)" stroke="#1B322A" stroke-width="1.5"/>
+
+  <!-- ================= LEFT PANEL: RayNeo iO Optical Green HUD (540x220 preview) ================= -->
+  <g transform="translate(20, 18)">
+    <rect x="0" y="0" width="448" height="208" rx="14" fill="#030705" stroke="url(#panelStroke)" stroke-width="1.2"/>
+    <ellipse cx="224" cy="108" rx="185" ry="60" fill="url(#greenAura)"/>
+
+    <!-- Top telemetry row -->
+    <circle cx="22" cy="24" r="3.5" fill="#44FF66" fill-opacity="0.88"/>
+    <text x="33" y="28" fill="#44FF66" fill-opacity="0.65" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" font-weight="600">晴天 · 周杰伦</text>
+    <text x="426" y="28" text-anchor="end" fill="#44FF66" fill-opacity="0.72" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">01:28/04:29 · 21:30</text>
+    <line x1="20" y1="39" x2="428" y2="39" stroke="#44FF66" stroke-opacity="0.14" stroke-width="1"/>
+    <line x1="20" y1="39" x2="180" y2="39" stroke="#44FF66" stroke-opacity="0.78" stroke-width="1.6"/>
+
+    <!-- 5-Line Progressive Waveguide Lyrics Stage -->
+    <text x="224" y="66" text-anchor="middle" fill="#44FF66" fill-opacity="0.30" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12">吹着前奏望着天空 我想起花瓣试着掉落</text>
+    <text x="224" y="99" text-anchor="middle" fill="#44FF66" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="20.5" font-weight="700">为你翘课的那一天 花落的那一天</text>
+    <text x="224" y="124" text-anchor="middle" fill="#44FF66" fill-opacity="0.66" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12.5">The day I skipped class for you, the day the blossoms fell</text>
+    <text x="224" y="149" text-anchor="middle" fill="#44FF66" fill-opacity="0.42" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12">教室的那一间 我怎么看不见</text>
+
+    <!-- Bottom look-ahead + source badge -->
+    <line x1="20" y1="170" x2="428" y2="170" stroke="#44FF66" stroke-opacity="0.10" stroke-width="1"/>
+    <text x="22" y="191" fill="#44FF66" fill-opacity="0.40" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11.5">▸ 消失的下雨天 我好想再淋一遍</text>
+    <text x="426" y="191" text-anchor="end" fill="#44FF66" fill-opacity="0.52" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="11.5">网易云 · 旋钮切歌</text>
+  </g>
+
+  <!-- ================= RIGHT PANEL: Dual-Engine Architecture Stack ================= -->
+  <g transform="translate(484, 18)">
+    <rect x="0" y="0" width="376" height="208" rx="14" fill="#0E1714" stroke="url(#panelStroke)" stroke-width="1.2"/>
+
+    <!-- Header -->
+    <text x="18" y="28" fill="#EBF5F1" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="13.5" font-weight="700">RayNeo iO 双引擎增强架构</text>
+    <rect x="294" y="13" width="66" height="22" rx="11" fill="url(#accentPill)"/>
+    <text x="327" y="28" text-anchor="middle" fill="#04150F" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="800">v1.1.2</text>
+
+    <!-- Stack Item 1 -->
+    <rect x="16" y="45" width="344" height="33" rx="8" fill="#13211C" stroke="#1E382F" stroke-width="1"/>
+    <circle cx="31" cy="61.5" r="4" fill="#00E5A0"/>
+    <text x="43" y="65.5" fill="#E6F2EE" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" font-weight="600">自定义大模型 · 原版 ASR / TTS</text>
+    <text x="348" y="65" text-anchor="end" fill="#63D8B2" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">Chat / Resp</text>
+
+    <!-- Stack Item 2 -->
+    <rect x="16" y="84" width="344" height="33" rx="8" fill="#13211C" stroke="#1E382F" stroke-width="1"/>
+    <circle cx="31" cy="100.5" r="4" fill="#44FF66"/>
+    <text x="43" y="104.5" fill="#E6F2EE" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" font-weight="600">原生歌词 RApp · 本机毫秒同步</text>
+    <text x="348" y="104" text-anchor="end" fill="#63D8B2" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">127.0.0.1</text>
+
+    <!-- Stack Item 3 -->
+    <rect x="16" y="123" width="344" height="33" rx="8" fill="#13211C" stroke="#1E382F" stroke-width="1"/>
+    <circle cx="31" cy="139.5" r="4" fill="#38BDF8"/>
+    <text x="43" y="143.5" fill="#E6F2EE" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" font-weight="600">潜台词嘴替 · 哼歌出词 · MCP</text>
+    <text x="348" y="143" text-anchor="end" fill="#7DD3FC" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">0-Delay</text>
+
+    <!-- Stack Item 4 -->
+    <rect x="16" y="162" width="344" height="33" rx="8" fill="#13211C" stroke="#1E382F" stroke-width="1"/>
+    <circle cx="31" cy="178.5" r="4" fill="#F59E0B"/>
+    <text x="43" y="182.5" fill="#E6F2EE" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="12" font-weight="600">官方技能共存 · 高德 Key 修复</text>
+    <text x="348" y="182" text-anchor="end" fill="#FCD34D" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">MOD-01..11</text>
+  </g>
+</svg>

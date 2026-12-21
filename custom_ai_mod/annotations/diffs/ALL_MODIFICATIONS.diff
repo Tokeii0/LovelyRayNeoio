@@ -40,11 +40,11 @@
 +    # ==================== [RAYNEO_CUSTOM_AI_MOD END : MOD-02A] ====================
 +
 +
-     sget-object v0, Lin0/k;->a:Lin0/k;
+     sget-object v0, Lin0/m;->a:Lin0/m;
  
      invoke-virtual {v0}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
  
-@@ -746,8 +759,13 @@
+@@ -937,8 +950,13 @@
      invoke-static {p0, v1, v2}, Lgn0/e;->b(Landroid/content/ContextWrapper;Landroid/content/res/Configuration;Ljava/lang/String;)V
  
      invoke-super {p0}, Lzp0/d;->onResume()V
@@ -54,7 +54,7 @@
 +    # ==================== [RAYNEO_CUSTOM_AI_MOD END : MOD-02B] ====================
 +
 +
-     sget-object v1, Lin0/k;->a:Lin0/k;
+     sget-object v1, Lin0/m;->a:Lin0/m;
  
      invoke-virtual {v1}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
  
@@ -835,5 +835,25 @@
      sget-object v5, Lcom/rayneo/rayneo_venus_sdk_plugin/z1;->a:Lcom/rayneo/rayneo_venus_sdk_plugin/z1;
  
      invoke-virtual {v5}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
+ 
+
+
+### MOD-11: com/rayneo/rayneo_native_map_plugin/w.smali
+--- orig/w.smali
++++ patched/w.smali
+@@ -302,8 +302,14 @@
+     :try_end_b0
+     .catchall {:try_start_8a .. :try_end_b0} :catchall_2c
+ 
+     :try_start_b0
++    # ==================== [RAYNEO_CUSTOM_AI_MOD START : MOD-11 | Override AMap Android API Key with user-configured key if set] ====================
++    invoke-static/range {p2 .. p2}, Lcom/rayneo/customai/CustomAiHooks;->resolveAmapApiKey(Ljava/lang/String;)Ljava/lang/String;
++
++    move-result-object p2
++    # ==================== [RAYNEO_CUSTOM_AI_MOD END : MOD-11] ====================
++
+     invoke-static {p2}, Lcom/amap/api/maps/MapsInitializer;->setApiKey(Ljava/lang/String;)V
+ 
+     invoke-static {p2}, Lcom/amap/api/location/AMapLocationClient;->setApiKey(Ljava/lang/String;)V
  
 

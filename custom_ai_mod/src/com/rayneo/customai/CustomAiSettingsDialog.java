@@ -1060,6 +1060,167 @@ public final class CustomAiSettingsDialog {
             }
         });
 
+        // ==================== Card 3.5: AMap Navigation Fix (Custom AMap Android Key) ====================
+        LinearLayout cardAmap = addCardSection(activity, root, "🗺️ 地图与导航修复（自定义高德 Key）");
+
+        TextView tvAmapIntro = new TextView(activity);
+        tvAmapIntro.setText("重签名修改包会导致原包内置高德 Key 因 SHA1 不匹配而无法搜地点/导航。前往高德开放平台 (lbs.amap.com) 免费创建 Android 应用并填入下方信息后，把申请到的 Key 粘贴到此处即可恢复定位、搜地点与眼镜导航（留空则沿用原包 Key）。");
+        tvAmapIntro.setTextColor(COL_TEXT_SECONDARY);
+        tvAmapIntro.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        tvAmapIntro.setLineSpacing(dp(activity, 2), 1f);
+        cardAmap.addView(tvAmapIntro);
+
+        final String curPkgName = activity.getPackageName();
+        final String curSha1 = CustomAiConfig.getCurrentSigningSha1(activity);
+        final String sha1Display = curSha1.isEmpty() ? "(读取失败)" : curSha1;
+
+        LinearLayout sigBox = new LinearLayout(activity);
+        sigBox.setOrientation(LinearLayout.VERTICAL);
+        sigBox.setPadding(dp(activity, 10), dp(activity, 8), dp(activity, 10), dp(activity, 8));
+        GradientDrawable sigBg = new GradientDrawable();
+        sigBg.setColor(COL_BG_INPUT);
+        sigBg.setCornerRadius(dp(activity, 8));
+        sigBg.setStroke(dp(activity, 1), COL_BORDER);
+        sigBox.setBackground(sigBg);
+        LinearLayout.LayoutParams sigLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        sigLp.topMargin = dp(activity, 8);
+        cardAmap.addView(sigBox, sigLp);
+
+        TextView tvSigInfo = new TextView(activity);
+        tvSigInfo.setText("PackageName：" + curPkgName + "\n当前签名 SHA1：" + sha1Display);
+        tvSigInfo.setTextColor(Color.rgb(203, 213, 225));
+        tvSigInfo.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        tvSigInfo.setLineSpacing(dp(activity, 2), 1f);
+        tvSigInfo.setTextIsSelectable(true);
+        sigBox.addView(tvSigInfo);
+
+        LinearLayout sigBtnRow = new LinearLayout(activity);
+        sigBtnRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams sbrLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        sbrLp.topMargin = dp(activity, 7);
+        sigBox.addView(sigBtnRow, sbrLp);
+
+        Button btnCopySha1 = makePillBtn(activity, "📋 复制 SHA1", COL_BLUE, Color.rgb(96, 165, 250), 11.5f);
+        Button btnCopyPkg = makePillBtn(activity, "📋 复制包名", COL_SLATE_BTN, COL_BORDER_INPUT, 11.5f);
+        LinearLayout.LayoutParams cs1Lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.2f);
+        cs1Lp.rightMargin = dp(activity, 6);
+        LinearLayout.LayoutParams cs2Lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        sigBtnRow.addView(btnCopySha1, cs1Lp);
+        sigBtnRow.addView(btnCopyPkg, cs2Lp);
+
+        btnCopySha1.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (curSha1.isEmpty()) {
+                    Toast.makeText(activity, "未能读取当前 APK 签名 SHA1", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                copyText(activity, "RayNeo_SHA1", curSha1, "已复制 SHA1：" + curSha1);
+            }
+        });
+        btnCopyPkg.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                copyText(activity, "RayNeo_Pkg", curPkgName, "已复制包名：" + curPkgName);
+            }
+        });
+
+        addFieldLabel(activity, cardAmap, "高德 Android Key（32 位字符，保存后建议彻底重启 App）", true);
+        LinearLayout amapKeyRow = new LinearLayout(activity);
+        amapKeyRow.setOrientation(LinearLayout.HORIZONTAL);
+        amapKeyRow.setGravity(Gravity.CENTER_VERTICAL);
+        final EditText etAmapKey = makeEdit(
+                activity, "粘贴你在高德开放平台申请的 Android Key", cfg.customAmapApiKey,
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD, true);
+        LinearLayout.LayoutParams amapInputLp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        amapInputLp.rightMargin = dp(activity, 6);
+        amapKeyRow.addView(etAmapKey, amapInputLp);
+
+        final boolean[] amapKeyVisible = new boolean[]{false};
+        final Button btnShowAmapKey = makePillBtn(activity, "👁 显示", COL_SLATE_BTN, COL_BORDER_INPUT, 11f);
+        btnShowAmapKey.setPadding(dp(activity, 9), dp(activity, 9), dp(activity, 9), dp(activity, 9));
+        btnShowAmapKey.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                amapKeyVisible[0] = !amapKeyVisible[0];
+                int pos = etAmapKey.getSelectionStart();
+                etAmapKey.setInputType(amapKeyVisible[0]
+                        ? (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
+                        : (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD));
+                if (pos >= 0 && pos <= etAmapKey.length()) {
+                    etAmapKey.setSelection(pos);
+                }
+                btnShowAmapKey.setText(amapKeyVisible[0] ? "🙈 隐藏" : "👁 显示");
+            }
+        });
+        LinearLayout.LayoutParams showAmapLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        showAmapLp.rightMargin = dp(activity, 6);
+        amapKeyRow.addView(btnShowAmapKey, showAmapLp);
+
+        Button btnPasteAmapKey = makePillBtn(activity, "📥 粘贴", COL_SKY, Color.rgb(56, 189, 248), 11f);
+        btnPasteAmapKey.setPadding(dp(activity, 9), dp(activity, 9), dp(activity, 9), dp(activity, 9));
+        btnPasteAmapKey.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                try {
+                    ClipboardManager cm = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (cm == null || !cm.hasPrimaryClip() || cm.getPrimaryClip().getItemCount() == 0) {
+                        Toast.makeText(activity, "剪贴板为空", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    CharSequence cs = cm.getPrimaryClip().getItemAt(0).coerceToText(activity);
+                    String clean = CustomAiConfig.normalizeAmapKey(cs == null ? "" : cs.toString());
+                    etAmapKey.setText(clean);
+                    Toast.makeText(activity, "已粘贴高德 Key，点击底部保存生效", Toast.LENGTH_SHORT).show();
+                } catch (Throwable ignored) {}
+            }
+        });
+        amapKeyRow.addView(btnPasteAmapKey, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        cardAmap.addView(amapKeyRow);
+
+        final TextView tvAmapStatus = new TextView(activity);
+        tvAmapStatus.setTextColor(COL_TEXT_PRIMARY);
+        tvAmapStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        tvAmapStatus.setPadding(dp(activity, 10), dp(activity, 7), dp(activity, 10), dp(activity, 7));
+        LinearLayout.LayoutParams amapStLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        amapStLp.topMargin = dp(activity, 8);
+        cardAmap.addView(tvAmapStatus, amapStLp);
+
+        final String initialSavedAmapKey = CustomAiConfig.normalizeAmapKey(cfg.customAmapApiKey);
+        final Runnable refreshAmapStatus = new Runnable() {
+            @Override
+            public void run() {
+                String k = CustomAiConfig.normalizeAmapKey(etAmapKey.getText().toString());
+                if (k.isEmpty()) {
+                    setStatusBanner(activity, tvAmapStatus,
+                            Color.rgb(66, 44, 16), Color.rgb(217, 119, 6),
+                            "⚠️ 未配置自定义高德 Key：修改包重签名后地点搜索与导航会鉴权失败");
+                } else if (CustomAiConfig.isLikelyValidAmapKey(k)) {
+                    setStatusBanner(activity, tvAmapStatus,
+                            Color.rgb(6, 78, 59), COL_EMERALD_BRIGHT,
+                            "✅ 格式正确（32位 Key）：保存并彻底重启 App 后，高德搜地点、定位与导航即生效");
+                } else {
+                    setStatusBanner(activity, tvAmapStatus,
+                            Color.rgb(120, 53, 15), Color.rgb(245, 158, 11),
+                            "⚠️ 当前长度 " + k.length() + " 位（高德 Android Key 通常为 32 位十六进制字符），请核对是否完整");
+                }
+            }
+        };
+        refreshAmapStatus.run();
+        etAmapKey.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int st, int c, int a) {}
+            @Override public void onTextChanged(CharSequence s, int st, int b, int c) {}
+            @Override public void afterTextChanged(Editable s) {
+                refreshAmapStatus.run();
+            }
+        });
+
         // ==================== Card 4: Generation Params & Diagnostics ====================
         LinearLayout cardParams = addCardSection(activity, root, "⚙️ 生成参数与诊断工具");
 
@@ -1314,6 +1475,7 @@ public final class CustomAiSettingsDialog {
                 cfg.timeoutSeconds = parseIntSafe(etTimeout.getText().toString(), 45);
                 cfg.streamEnabled = swStream.isChecked();
                 cfg.customHeadersJson = etHeaders.getText().toString().trim();
+                cfg.customAmapApiKey = CustomAiConfig.normalizeAmapKey(etAmapKey.getText().toString());
             }
         };
 
@@ -1423,6 +1585,8 @@ public final class CustomAiSettingsDialog {
                     etTimeout.setText(String.valueOf(imported.timeoutSeconds));
                     swStream.setChecked(imported.streamEnabled, true);
                     etHeaders.setText(imported.customHeadersJson);
+                    etAmapKey.setText(imported.customAmapApiKey);
+                    refreshAmapStatus.run();
                     int selIdx = 0;
                     for (int i = 0; i < effortValues.length; i++) {
                         if (effortValues[i].equalsIgnoreCase(imported.reasoningEffort)) {
@@ -1464,14 +1628,22 @@ public final class CustomAiSettingsDialog {
             public void onClick(View v) {
                 collectToConfig.run();
                 cfg.save(activity);
+                boolean amapChanged = !initialSavedAmapKey.equals(cfg.customAmapApiKey);
+                if (!cfg.customAmapApiKey.isEmpty()) {
+                    CustomAiHooks.applyCustomAmapApiKeyRuntime(activity, cfg.customAmapApiKey);
+                }
                 McpSkillManager.clearMcpCache();
                 LyricsTeleprompterBridge.onConfigChanged(activity);
                 AlwaysOnShadowAsr.onConfigChanged();
                 CustomAiFloatingBadge.attachIfEnabled(activity);
                 frame.dialog.dismiss();
-                Toast.makeText(activity,
-                        cfg.enabled ? "已保存：" + cfg.model + " (" + cfg.apiProtocol + ")" : "已关闭自定义 AI，恢复官方接口",
-                        Toast.LENGTH_SHORT).show();
+                String saveMsg = cfg.enabled
+                        ? "已保存：" + cfg.model + " (" + cfg.apiProtocol + ")"
+                        : "已关闭自定义 AI，恢复官方接口";
+                if (amapChanged) {
+                    saveMsg += " · 高德 Key 已更新，建议彻底重启 App 生效";
+                }
+                Toast.makeText(activity, saveMsg, Toast.LENGTH_LONG).show();
             }
         });
 

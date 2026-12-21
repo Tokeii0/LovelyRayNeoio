@@ -124,6 +124,7 @@ public final class CustomAiHooks {
 
     private static volatile Application appContext;
     private static volatile String lastSessionUuid = "";
+    private static volatile String buildAmapApiKey = "";
     private static final ExecutorService EXECUTOR = Executors.newCachedThreadPool();
     private static final Handler MAIN_HANDLER = initMainHandler();
 
@@ -212,6 +213,83 @@ public final class CustomAiHooks {
         return appContext;
     }
 
+    public static void registerBuildAmapApiKey(String key) {
+        buildAmapApiKey = CustomAiConfig.normalizeAmapKey(key);
+    }
+
+    /**
+     * MOD-11: Resolves the AMap Android API Key passed to MapsInitializer / AMapLocationClient / ServiceSettings.
+     * Priority: user-configured key in Settings -> optional build-time env key -> original APK key.
+     */
+    public static String resolveAmapApiKey(String originalKey) {
+        try {
+            String custom = "";
+            Application app = appContext;
+            if (app != null) {
+                custom = CustomAiConfig.normalizeAmapKey(CustomAiConfig.load(app).customAmapApiKey);
+            }
+            if (custom.isEmpty() && buildAmapApiKey != null && !buildAmapApiKey.isEmpty()) {
+                custom = buildAmapApiKey;
+            }
+            if (!custom.isEmpty()) {
+                try {
+                    String preview = custom.length() >= 6 ? custom.substring(0, 6) + "..." : custom;
+                    Log.i(TAG, "[AMapKey] Using custom AMap Android API Key (len=" + custom.length()
+                            + ", prefix=" + preview + ")");
+                } catch (Throwable ignored) {}
+                return custom;
+            }
+        } catch (Throwable t) {
+            try {
+                Log.w(TAG, "[AMapKey] resolveAmapApiKey error", t);
+            } catch (Throwable ignored) {}
+        }
+        return originalKey;
+    }
+
+    /**
+     * Best-effort runtime injection of a custom AMap API Key via reflection so changes take effect
+     * immediately for uninitialized services without creating hard cross-DEX dependencies.
+     */
+    public static boolean applyCustomAmapApiKeyRuntime(Context ctx, String rawKey) {
+        String key = CustomAiConfig.normalizeAmapKey(rawKey);
+        if (key.isEmpty()) return false;
+        boolean appliedAny = false;
+        Context app = ctx != null ? ctx.getApplicationContext() : appContext;
+        try {
+            Class<?> mapsInit = Class.forName("com.amap.api.maps.MapsInitializer");
+            mapsInit.getMethod("setApiKey", String.class).invoke(null, key);
+            appliedAny = true;
+        } catch (Throwable ignored) {}
+        try {
+            Class<?> locClient = Class.forName("com.amap.api.location.AMapLocationClient");
+            locClient.getMethod("setApiKey", String.class).invoke(null, key);
+            appliedAny = true;
+        } catch (Throwable ignored) {}
+        try {
+            Class<?> svcCls = Class.forName("com.amap.api.services.core.ServiceSettings");
+            Object svc = svcCls.getMethod("getInstance").invoke(null);
+            if (svc != null) {
+                svcCls.getMethod("setApiKey", String.class).invoke(svc, key);
+                appliedAny = true;
+            }
+        } catch (Throwable ignored) {}
+        if (app != null) {
+            try {
+                Class<?> authCfg = Class.forName("com.amap.apis.utils.core.AuthConfigManager");
+                authCfg.getMethod("setAuthKey", Context.class, String.class).invoke(null, app, key);
+                appliedAny = true;
+            } catch (Throwable ignored) {}
+        }
+        if (appliedAny) {
+            try {
+                String preview = key.length() >= 6 ? key.substring(0, 6) + "..." : key;
+                Log.i(TAG, "[AMapKey] Runtime applied custom AMap Android API Key (prefix=" + preview + ")");
+            } catch (Throwable ignored) {}
+        }
+        return appliedAny;
+    }
+
     /**
      * Classifies whether a user utterance clearly targets an official RayNeo skill or real-time
      * online tool (weather, reminders/todos/schedules/alarms, music/media control, hardware/system,
@@ -274,6 +352,10 @@ public final class CustomAiHooks {
             appContext = app;
             CustomAiConfig cfg = CustomAiConfig.load(app);
             cfg.syncFlutterAskAiOverride(app);
+            String startupAmapKey = resolveAmapApiKey("");
+            if (!startupAmapKey.isEmpty()) {
+                applyCustomAmapApiKeyRuntime(app, startupAmapKey);
+            }
             LyricsTeleprompterBridge.init(app);
             LocalMediaBridgeServer.init(app);
             SubtextGalgameEngine.init(app);

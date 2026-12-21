@@ -18,11 +18,11 @@
 +    # ==================== [RAYNEO_CUSTOM_AI_MOD END : MOD-02A] ====================
 +
 +
-     sget-object v0, Lin0/k;->a:Lin0/k;
+     sget-object v0, Lin0/m;->a:Lin0/m;
  
      invoke-virtual {v0}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
  
-@@ -746,8 +759,13 @@
+@@ -937,8 +950,13 @@
      invoke-static {p0, v1, v2}, Lgn0/e;->b(Landroid/content/ContextWrapper;Landroid/content/res/Configuration;Ljava/lang/String;)V
  
      invoke-super {p0}, Lzp0/d;->onResume()V
@@ -32,7 +32,7 @@
 +    # ==================== [RAYNEO_CUSTOM_AI_MOD END : MOD-02B] ====================
 +
 +
-     sget-object v1, Lin0/k;->a:Lin0/k;
+     sget-object v1, Lin0/m;->a:Lin0/m;
  
      invoke-virtual {v1}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
  

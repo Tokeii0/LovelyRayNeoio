@@ -5,6 +5,8 @@ import {
   state,
   storage,
   Toast,
+  type Align,
+  type Gravity,
   type State,
   type StateAtom,
 } from 'rapp'
@@ -25,7 +27,6 @@ import {
 } from './lrcEngine.ts'
 import {
   fetchLocalNowPlaying,
-  getLastBridgeError,
   sendLocalMediaControl,
   type LocalMediaControlAction,
   type LocalNowPlayingSnapshot,
@@ -42,9 +43,11 @@ import { isMusicShareClipboard, parseClipboardContent } from './shareLinkParser.
 import { parseVoiceCommand } from './voiceIntentParser.ts'
 
 export type VocalMicPreference = 'glasses' | 'phone'
+export type HudLayoutPreset = 'studio' | 'cinema' | 'pure'
 
 const KEY_DISPLAY_MODE = 'pref_display_mode'
 const KEY_FONT_PRESET = 'pref_font_preset'
+const KEY_HUD_LAYOUT = 'pref_hud_layout'
 const KEY_AUTO_CLIPBOARD = 'pref_auto_clipboard_sync'
 const KEY_VOCAL_MIC = 'pref_vocal_mic'
 
@@ -160,10 +163,32 @@ class LyricsStore {
 
   private currentDisplayMode: DisplayMode = 'bilingual'
   private currentFontPreset: FontPreset = 'M'
-  readonly glassesMainFontSize = state(26)
-  readonly glassesSubFontSize = state(18)
+  private currentHudLayout: HudLayoutPreset = 'studio'
+  readonly glassesMainFontSize = state(28)
+  readonly glassesSubFontSize = state(19)
 
-  // Segmented Mode & Font reactive highlight states
+  // Reactive Optical HUD layout & visual hierarchy states (zero BLE churn via setIfChanged)
+  readonly hudTextAlign: State<Align> = state('start') as State<Align>
+  readonly hudTextGravity: State<Gravity> = state('centerStart') as State<Gravity>
+  readonly hudBottomAlign: State<Align> = state('start') as State<Align>
+  readonly hudAccentW = state(3)
+  readonly hudAccentGap = state(12)
+  readonly hudAccentOpacity = state(0.95)
+  readonly hudDotOpacity = state(0.35)
+  readonly hudStateIconRes = state('@icons/music.svg')
+  readonly hudTopTitle = state('○ 歌词投屏')
+  readonly hudTopRight = state('待机 · 22:00')
+  readonly hudProgressLine = state('────────────────────────')
+  readonly hudTimeShort = state('待机')
+  readonly hudStagePrev = state('')
+  readonly hudStageLine3 = state('因官方SDK限制暂无法自动同步音频')
+  readonly hudStageLine4 = state('可尝试分享音乐链接投屏歌词')
+  readonly hudBottomLeft = state('v0.0.1 · 作者 Tokeii')
+  readonly hudBottomRight = state('待机')
+  readonly hudBottomOpacity = state(1)
+  readonly hudBottomLeftOpacity = state(0.38)
+
+  // Segmented Mode, Layout & Font reactive highlight states
   readonly modeBgBilingual = state(PILL_ACTIVE_BG)
   readonly modeFgBilingual = state(PILL_ACTIVE_FG)
   readonly modeBgRomaji = state(PILL_IDLE_BG)
@@ -172,6 +197,13 @@ class LyricsStore {
   readonly modeFgTrilingual = state(PILL_IDLE_FG)
   readonly modeBgOriginal = state(PILL_IDLE_BG)
   readonly modeFgOriginal = state(PILL_IDLE_FG)
+
+  readonly layoutBgStudio = state(PILL_ACTIVE_BG)
+  readonly layoutFgStudio = state(PILL_ACTIVE_FG)
+  readonly layoutBgCinema = state(PILL_IDLE_BG)
+  readonly layoutFgCinema = state(PILL_IDLE_FG)
+  readonly layoutBgPure = state(PILL_IDLE_BG)
+  readonly layoutFgPure = state(PILL_IDLE_FG)
 
   readonly fontBgS = state(PILL_IDLE_BG)
   readonly fontFgS = state(PILL_IDLE_FG)
@@ -228,8 +260,13 @@ class LyricsStore {
       }
       const savedFont = await storage.get<string>(KEY_FONT_PRESET)
       if (savedFont === 'S' || savedFont === 'M' || savedFont === 'L') {
-        this.applyFontPreset(savedFont, false)
+        this.currentFontPreset = savedFont
       }
+      const savedLayout = await storage.get<string>(KEY_HUD_LAYOUT)
+      if (savedLayout === 'studio' || savedLayout === 'cinema' || savedLayout === 'pure') {
+        this.currentHudLayout = savedLayout
+      }
+      this.syncHudTypographyAndLayout()
       const savedAutoClip = await storage.get<boolean>(KEY_AUTO_CLIPBOARD)
       if (typeof savedAutoClip === 'boolean') {
         this.autoClipboardEnabled = savedAutoClip
@@ -302,6 +339,41 @@ class LyricsStore {
     setIfChanged(this.fontFgM, f === 'M' ? PILL_ACTIVE_FG : PILL_IDLE_FG)
     setIfChanged(this.fontBgL, f === 'L' ? PILL_ACTIVE_BG : PILL_IDLE_BG)
     setIfChanged(this.fontFgL, f === 'L' ? PILL_ACTIVE_FG : PILL_IDLE_FG)
+
+    const l = this.currentHudLayout
+    setIfChanged(this.layoutBgStudio, l === 'studio' ? PILL_ACTIVE_BG : PILL_IDLE_BG)
+    setIfChanged(this.layoutFgStudio, l === 'studio' ? PILL_ACTIVE_FG : PILL_IDLE_FG)
+    setIfChanged(this.layoutBgCinema, l === 'cinema' ? PILL_ACTIVE_BG : PILL_IDLE_BG)
+    setIfChanged(this.layoutFgCinema, l === 'cinema' ? PILL_ACTIVE_FG : PILL_IDLE_FG)
+    setIfChanged(this.layoutBgPure, l === 'pure' ? PILL_ACTIVE_BG : PILL_IDLE_BG)
+    setIfChanged(this.layoutFgPure, l === 'pure' ? PILL_ACTIVE_FG : PILL_IDLE_FG)
+  }
+
+  private syncHudTypographyAndLayout(): void {
+    const isStudio = this.currentHudLayout === 'studio'
+    const isPure = this.currentHudLayout === 'pure'
+    const baseMain = this.currentFontPreset === 'S' ? 22 : this.currentFontPreset === 'L' ? 30 : 26
+    const baseSub = this.currentFontPreset === 'S' ? 18 : this.currentFontPreset === 'L' ? 20 : 18
+
+    setIfChanged(this.glassesMainFontSize, isPure ? baseMain + 4 : baseMain)
+    setIfChanged(this.glassesSubFontSize, baseSub)
+    setIfChanged(this.hudTextAlign, isStudio ? 'start' : 'center')
+    setIfChanged(this.hudTextGravity, isStudio ? 'centerStart' : 'center')
+    setIfChanged(this.hudBottomAlign, isStudio ? 'start' : 'center')
+    setIfChanged(this.hudAccentW, isStudio ? 3 : 1)
+    setIfChanged(this.hudAccentGap, isStudio ? 12 : 1)
+  }
+
+  private shortAppBadge(name: string): string {
+    const clean = name.trim()
+    if (!clean) return '音乐'
+    if (clean.includes('网易云')) return '网易云'
+    if (clean.toUpperCase().includes('QQ')) return 'QQ音乐'
+    if (clean.includes('汽水')) return '汽水'
+    if (clean.includes('酷狗')) return '酷狗'
+    if (clean.includes('酷我')) return '酷我'
+    if (clean.includes('Apple')) return 'Apple'
+    return clean.length > 5 ? clean.slice(0, 5) : clean
   }
 
   watchSceneVisibility(): void {
@@ -378,7 +450,12 @@ class LyricsStore {
 
       // Keep Beijing Time (UTC+8) continuously accurate even when paused/standby
       setIfChanged(this.beijingTimeHMS, formatBeijingTime(now, true))
-      setIfChanged(this.beijingTimeHM, formatBeijingTime(now, false))
+      const prevHm = this.beijingTimeHM.get()
+      const nextHm = formatBeijingTime(now, false)
+      if (prevHm !== nextHm) {
+        this.beijingTimeHM.set(nextHm)
+        this.refreshHud()
+      }
 
       if (!this.isPlaying.get() || this.currentSong.track.source === 'standby') return
 
@@ -475,11 +552,13 @@ class LyricsStore {
     const mode = this.currentDisplayMode
     const prev: LyricLine | undefined = idx > 0 ? lines[idx - 1] : undefined
     const curr: LyricLine | undefined = lines[idx]
-    const next: LyricLine | undefined = idx + 1 < lines.length ? lines[idx + 1] : undefined
+    const next1: LyricLine | undefined = idx + 1 < lines.length ? lines[idx + 1] : undefined
+    const next2: LyricLine | undefined = idx + 2 < lines.length ? lines[idx + 2] : undefined
+    const next3: LyricLine | undefined = idx + 3 < lines.length ? lines[idx + 3] : undefined
 
     const title = this.currentSong.track.title
     const artist = this.currentSong.track.artist
-    const headerTitle = artist ? `${title} · ${artist}` : title
+    const headerTitle = isStandby ? title : artist ? `${title} · ${artist}` : title
     setIfChanged(this.hudHeaderLeft, headerTitle)
     setIfChanged(
       this.hudHeaderRight,
@@ -502,12 +581,13 @@ class LyricsStore {
         : '旋钮切行 · 单击暂停',
     )
 
+    const subText = isStandby ? (curr?.trans ?? '') : formatSubLine(curr, mode)
     setIfChanged(this.hudPrevLine, prev ? prev.orig : '')
-    setIfChanged(this.hudMainLine, curr ? curr.orig : '等待音乐播放同步')
-    setIfChanged(this.hudSubLine, isStandby ? (curr?.trans ?? '') : formatSubLine(curr, mode))
+    setIfChanged(this.hudMainLine, curr ? curr.orig : '等待投屏歌词')
+    setIfChanged(this.hudSubLine, subText)
     setIfChanged(
       this.hudNextLine,
-      isStandby ? (curr?.romaji ?? '') : next ? `▸ ${next.orig}` : '',
+      isStandby ? (curr?.romaji ?? '') : next1 ? `▸ ${next1.orig}` : '',
     )
 
     const pct = isStandby ? 0 : Math.max(0, Math.min(100, Math.round((pos / dur) * 100)))
@@ -516,45 +596,133 @@ class LyricsStore {
     const secRoundedPos = Math.floor(pos / 1000) * 1000
     setIfChanged(this.positionMs, secRoundedPos)
 
+    // Optical HUD play-state beacon, progress rail, 4-line multi-tier stage & bottom look-ahead
+    const playingNow = this.isPlaying.get()
+    setIfChanged(
+      this.hudStateIconRes,
+      isStandby
+        ? '@icons/music.svg'
+        : playingNow
+          ? '@icons/pause_light.svg'
+          : '@icons/play_light.svg',
+    )
+    setIfChanged(this.hudDotOpacity, isStandby ? 0.35 : playingNow ? 0.95 : 0.25)
+    const statusGlyph = isStandby ? '○' : playingNow ? '●' : '❚❚'
+    setIfChanged(this.hudTopTitle, `${statusGlyph} ${headerTitle}`)
+
+    const isPure = this.currentHudLayout === 'pure'
+    const isCinema = this.currentHudLayout === 'cinema'
+    if (isPure || isCinema) {
+      setIfChanged(this.hudProgressLine, '')
+    } else if (isStandby) {
+      setIfChanged(this.hudProgressLine, '────────────────────────')
+    } else {
+      const segs = 24
+      const filled = Math.max(0, Math.min(segs, Math.round((pct / 100) * segs)))
+      setIfChanged(
+        this.hudProgressLine,
+        `${'━'.repeat(filled)}${'─'.repeat(segs - filled)}`,
+      )
+    }
+
+    // Smart 4-line stage assignment (auto-promotes upcoming lines when song has no translation/romaji!)
+    let bottomAhead = ''
+    if (isStandby) {
+      setIfChanged(this.hudStagePrev, '')
+      setIfChanged(this.hudStageLine3, curr?.trans ?? '')
+      setIfChanged(this.hudStageLine4, curr?.romaji ?? '')
+    } else if (isPure) {
+      // Pure Focus: ultra-clean 2 lines (hero main + sub or next)
+      setIfChanged(this.hudStagePrev, '')
+      setIfChanged(this.hudStageLine3, subText || (next1 ? next1.orig : ''))
+      setIfChanged(this.hudStageLine4, '')
+    } else if (isCinema) {
+      // Cinema 3-line: no prev line, spacious hero + sub/next + upcoming
+      setIfChanged(this.hudStagePrev, '')
+      if (subText) {
+        setIfChanged(this.hudStageLine3, subText)
+        setIfChanged(this.hudStageLine4, next1 ? next1.orig : '')
+        bottomAhead = next2 ? `▸ ${next2.orig}` : ''
+      } else {
+        setIfChanged(this.hudStageLine3, next1 ? next1.orig : '')
+        setIfChanged(this.hudStageLine4, next2 ? next2.orig : '')
+        bottomAhead = next3 ? `▸ ${next3.orig}` : ''
+      }
+    } else {
+      // Studio Rich 4-Line (default): Prev + HERO MAIN + Sub/Next1 + Next1/Next2 (+ bottom look-ahead!)
+      setIfChanged(this.hudStagePrev, prev ? prev.orig : '')
+      if (subText) {
+        setIfChanged(this.hudStageLine3, subText)
+        setIfChanged(this.hudStageLine4, next1 ? next1.orig : '')
+        bottomAhead = next2 ? `▸ ${next2.orig}` : ''
+      } else {
+        setIfChanged(this.hudStageLine3, next1 ? next1.orig : '')
+        setIfChanged(this.hudStageLine4, next2 ? next2.orig : '')
+        bottomAhead = next3 ? `▸ ${next3.orig}` : ''
+      }
+    }
+
+    setIfChanged(
+      this.hudAccentOpacity,
+      this.currentHudLayout !== 'studio' ? 0 : isStandby ? 0.45 : playingNow ? 0.95 : 0.35,
+    )
+    const timeShort = isStandby
+      ? this.bridgeOnline && this.bridgeEnabled
+        ? '插件直连'
+        : '待机'
+      : `${formatTimeMs(pos)}/${formatTimeMs(dur)}`
+    setIfChanged(this.hudTimeShort, timeShort)
+    setIfChanged(this.hudTopRight, `${timeShort} · ${this.beijingTimeHM.get()}`)
+
     const partial = this.asrLiveText.get()
+    const offMs = this.offsetMs.get()
+    const offTag = offMs === 0 ? '' : ` ${offMs > 0 ? '+' : ''}${(offMs / 1000).toFixed(1)}s`
+    const badge = this.isBridgeLiveSynced()
+      ? this.shortAppBadge(this.bridgeAppName)
+      : isStandby
+        ? this.bridgeOnline && this.bridgeEnabled
+          ? '就绪'
+          : '待机'
+        : this.sourceLabel(this.currentSong.track.source)
+
     if (this.hudActionFeedback) {
       setIfChanged(this.hudStatusText, this.hudActionFeedback)
+      setIfChanged(this.hudBottomLeft, `▸ ${this.hudActionFeedback}`)
+      setIfChanged(this.hudBottomRight, badge)
+      setIfChanged(this.hudBottomLeftOpacity, 0.85)
+      setIfChanged(this.hudBottomOpacity, 1)
     } else if (this.isAsrActive.get() && partial) {
       setIfChanged(this.hudStatusText, `听唱：${partial}`)
-    } else if (this.isBridgeLiveSynced()) {
-      const appTag = this.bridgeAppName || '系统播放器'
-      const offMs = this.offsetMs.get()
-      const offStr = offMs === 0 ? '' : ` ${offMs > 0 ? '+' : ''}${(offMs / 1000).toFixed(1)}s`
-      setIfChanged(
-        this.hudStatusText,
-        this.isPlaying.get()
-          ? `${appTag} · ${displayModeLabel(mode)}同步${offStr}`
-          : `${appTag} · 已暂停`,
-      )
+      setIfChanged(this.hudBottomLeft, `听唱：${partial}`)
+      setIfChanged(this.hudBottomRight, '听唱')
+      setIfChanged(this.hudBottomLeftOpacity, 0.72)
+      setIfChanged(this.hudBottomOpacity, 1)
     } else if (isStandby) {
-      if (this.bridgeOnline && this.bridgeEnabled) {
-        setIfChanged(
-          this.hudStatusText,
-          this.bridgeNotificationAccess
-            ? '插件在线 · 打开音乐播放即同步'
-            : '请开启雷鸟通知使用权',
-        )
-      } else if (this.bridgeOnline && !this.bridgeEnabled) {
-        setIfChanged(this.hudStatusText, '插件处于旧提词板通道')
-      } else {
-        setIfChanged(
-          this.hudStatusText,
-          this.vocalSyncEnabled ? '听唱待命 · 说歌名即可同步' : '听唱已暂停',
-        )
-      }
-    } else if (this.isPlaying.get()) {
-      const offSec = (this.offsetMs.get() / 1000).toFixed(1)
-      setIfChanged(
-        this.hudStatusText,
-        this.offsetMs.get() === 0 ? `${displayModeLabel(mode)} · 滚动同步中` : `同步中 (${offSec}s)`,
-      )
+      const standbyHint =
+        this.bridgeOnline && this.bridgeEnabled
+          ? this.bridgeNotificationAccess
+            ? '播歌即同步 · 旋钮切歌 · 单击暂停'
+            : '请在手机开启雷鸟通知使用权'
+          : this.bridgeOnline && !this.bridgeEnabled
+            ? '插件当前在旧提词板模式'
+            : 'v0.0.1 · 作者 Tokeii · 可分享链接投屏'
+      setIfChanged(this.hudStatusText, standbyHint)
+      setIfChanged(this.hudBottomLeft, standbyHint)
+      setIfChanged(this.hudBottomRight, badge)
+      setIfChanged(this.hudBottomLeftOpacity, 0.48)
+      setIfChanged(this.hudBottomOpacity, 1)
+    } else if (!playingNow) {
+      setIfChanged(this.hudStatusText, `${badge} · 已暂停`)
+      setIfChanged(this.hudBottomLeft, '❚❚ 已暂停 · 单击旋钮继续')
+      setIfChanged(this.hudBottomRight, badge)
+      setIfChanged(this.hudBottomLeftOpacity, 0.62)
+      setIfChanged(this.hudBottomOpacity, 1)
     } else {
-      setIfChanged(this.hudStatusText, '已暂停 · 单击继续')
+      setIfChanged(this.hudStatusText, `${badge} · ${displayModeLabel(mode)}${offTag}`)
+      setIfChanged(this.hudBottomLeft, isPure ? '' : bottomAhead)
+      setIfChanged(this.hudBottomRight, isPure ? '' : offTag ? `${badge}${offTag}` : badge)
+      setIfChanged(this.hudBottomLeftOpacity, 0.34)
+      setIfChanged(this.hudBottomOpacity, isPure ? 0 : 1)
     }
   }
 
@@ -808,11 +976,9 @@ class LyricsStore {
     setIfChanged(this.bridgeSyncedTrack, false)
     setIfChanged(this.bridgeIconRes, '@icons/bridge_off.svg')
     setIfChanged(this.bridgeBarTextColor, 0x8fa39b)
-    const errDetail = getLastBridgeError()
-    const suffix = errDetail ? ` (${errDetail.slice(0, 32)})` : ''
     setIfChanged(
       this.bridgeStatusBanner,
-      `未检测到本机插件桥接${suffix} · 点击重试`,
+      '未检测到本机同步插件 · 点击重试（可分享音乐链接投屏）',
     )
     if (this.vocalAutoPausedByBridge) {
       this.vocalAutoPausedByBridge = false
@@ -988,20 +1154,34 @@ class LyricsStore {
 
   applyFontPreset(preset: FontPreset, persist = true): void {
     this.currentFontPreset = preset
-    if (preset === 'S') {
-      setIfChanged(this.glassesMainFontSize, 22)
-      setIfChanged(this.glassesSubFontSize, 18)
-    } else if (preset === 'L') {
-      setIfChanged(this.glassesMainFontSize, 30)
-      setIfChanged(this.glassesSubFontSize, 20)
-    } else {
-      setIfChanged(this.glassesMainFontSize, 26)
-      setIfChanged(this.glassesSubFontSize, 18)
-    }
+    this.syncHudTypographyAndLayout()
     this.refreshModeAndFontPills()
+    this.refreshHud()
     if (persist) {
       storage.set(KEY_FONT_PRESET, preset).catch(() => {})
     }
+  }
+
+  setHudLayout(layout: HudLayoutPreset, persist = true): void {
+    this.currentHudLayout = layout
+    this.syncHudTypographyAndLayout()
+    this.refreshModeAndFontPills()
+    const labels: Record<HudLayoutPreset, string> = {
+      studio: '版式：多行歌词',
+      cinema: '版式：影院三行',
+      pure: '版式：纯净大字',
+    }
+    this.showBriefHudFeedback(labels[layout], 1200)
+    Toast.show(labels[layout], { durationMs: 1200, replace: true })
+    if (persist) {
+      storage.set(KEY_HUD_LAYOUT, layout).catch(() => {})
+    }
+  }
+
+  cycleHudLayout(): void {
+    const order: HudLayoutPreset[] = ['studio', 'cinema', 'pure']
+    const next = order[(order.indexOf(this.currentHudLayout) + 1) % order.length]
+    this.setHudLayout(next)
   }
 
   // ===== Search, Candidate Switching, & Clipboard Share-Link Sync =====

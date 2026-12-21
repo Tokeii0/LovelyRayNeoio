@@ -278,16 +278,24 @@ def patch_venus_application(src: str, bridge_dot_name: str = "com.rayneo.rayneo_
         if re.search(r"^\s*\.registers\s+1\b", oc_body, flags=re.MULTILINE):
             oc_body = re.sub(r"^(\s*\.registers\s+)1\b", r"\g<1>2", oc_body, count=1, flags=re.MULTILINE)
             src = src[:m_oc.start()] + oc_body + src[m_oc.end():]
+    build_amap_key = re.sub(r"\s+", "", os.environ.get("RAYNEO_AMAP_API_KEY", ""))
+    mod01_lines = [
+        f'    const-string v0, "{bridge_dot_name}"',
+        "    invoke-static {v0}, Lcom/rayneo/customai/LyricsTeleprompterBridge;->registerBridgeClassName(Ljava/lang/String;)V",
+    ]
+    if build_amap_key:
+        escaped_key = build_amap_key.replace("\\", "\\\\").replace('"', '\\"')
+        mod01_lines.extend([
+            f'    const-string v0, "{escaped_key}"',
+            "    invoke-static {v0}, Lcom/rayneo/customai/CustomAiHooks;->registerBuildAmapApiKey(Ljava/lang/String;)V",
+        ])
+    mod01_lines.append(
+        "    invoke-static/range {p0 .. p0}, Lcom/rayneo/customai/CustomAiHooks;->onAppCreate(Landroid/app/Application;)V"
+    )
     block = wrap_block(
         "MOD-01",
         "Init CustomAI on App Start",
-        "\n".join(
-            [
-                f'    const-string v0, "{bridge_dot_name}"',
-                "    invoke-static {v0}, Lcom/rayneo/customai/LyricsTeleprompterBridge;->registerBridgeClassName(Ljava/lang/String;)V",
-                "    invoke-static/range {p0 .. p0}, Lcom/rayneo/customai/CustomAiHooks;->onAppCreate(Landroid/app/Application;)V",
-            ]
-        ),
+        "\n".join(mod01_lines),
     )
     return replace_in_method(
         src,
@@ -982,6 +990,59 @@ def patch_always_on_manager(src: str, mgr_desc: str) -> str:
     return src[:method_m.start()] + patched_body + src[method_m.end():]
 
 
+def patch_amap_key_setup(src: str, cls_desc: str) -> str:
+    """
+    MOD-11: Dynamically overrides the AMap Android API Key right before MapsInitializer.setApiKey,
+    AMapLocationClient.setApiKey, and ServiceSettings.setApiKey inside rayneo_native_map_plugin.
+    Allows re-signed APKs to use the user's own free AMap developer key (matching local keystore SHA1).
+    """
+    maps_sig = "Lcom/amap/api/maps/MapsInitializer;->setApiKey(Ljava/lang/String;)V"
+    loc_sig = "Lcom/amap/api/location/AMapLocationClient;->setApiKey(Ljava/lang/String;)V"
+    svc_sig = "Lcom/amap/api/services/core/ServiceSettings;->setApiKey(Ljava/lang/String;)V"
+
+    method_m = None
+    for m in re.finditer(r"(\.method [^\n]*[\s\S]*?\.end method)", src):
+        body = m.group(1)
+        if maps_sig in body and loc_sig in body and svc_sig in body:
+            method_m = m
+            break
+    if not method_m:
+        raise RuntimeError(f"Could not locate AMap setApiKey setup method on {cls_desc}")
+
+    mbody = method_m.group(1)
+    maps_m = re.search(
+        r"invoke-static(?:/range)?\s+\{([vp]\d+)(?:\s*\.\.\s*[vp]\d+)?\},\s*Lcom/amap/api/maps/MapsInitializer;->setApiKey\(Ljava/lang/String;\)V",
+        mbody,
+    )
+    if not maps_m:
+        raise RuntimeError(f"Could not locate MapsInitializer.setApiKey register on {cls_desc}")
+    key_reg = maps_m.group(1)
+
+    loc_m = re.search(
+        r"invoke-static(?:/range)?\s+\{([vp]\d+)(?:\s*\.\.\s*[vp]\d+)?\},\s*Lcom/amap/api/location/AMapLocationClient;->setApiKey\(Ljava/lang/String;\)V",
+        mbody,
+    )
+    svc_m = re.search(
+        r"invoke-virtual(?:/range)?\s+\{[vp]\d+,\s*([vp]\d+)\},\s*Lcom/amap/api/services/core/ServiceSettings;->setApiKey\(Ljava/lang/String;\)V",
+        mbody,
+    )
+    if (loc_m and loc_m.group(1) != key_reg) or (svc_m and svc_m.group(1) != key_reg):
+        raise RuntimeError(
+            f"AMap setApiKey registers diverged on {cls_desc}: maps={key_reg}, "
+            f"loc={loc_m.group(1) if loc_m else None}, svc={svc_m.group(1) if svc_m else None}"
+        )
+
+    block_11 = wrap_block(
+        "MOD-11",
+        "Override AMap Android API Key with user-configured key if set",
+        f"    invoke-static/range {{{key_reg} .. {key_reg}}}, Lcom/rayneo/customai/CustomAiHooks;->resolveAmapApiKey(Ljava/lang/String;)Ljava/lang/String;\n\n"
+        f"    move-result-object {key_reg}",
+    )
+    line_start = mbody.rfind("\n", 0, maps_m.start()) + 1
+    patched_body = mbody[:line_start] + block_11 + "\n" + mbody[line_start:]
+    return src[:method_m.start()] + patched_body + src[method_m.end():]
+
+
 def locate_target_dex(apk_path: Path) -> tuple[list[str], str]:
     with zipfile.ZipFile(apk_path, "r") as zf:
         dex_names = sorted(
@@ -1000,6 +1061,7 @@ def locate_target_dex(apk_path: Path) -> tuple[list[str], str]:
             b"netproxy_http_request_finished",
             b"translateResult forward to glass skipped",
             b"[AO_TRACE][A8_SEND_RESULT]",
+            b"event=amap_activation",
         ]
         found = []
         for dn in dex_names:
@@ -1084,6 +1146,37 @@ def discover_always_on_manager_smali(smali_dirs: dict[str, Path]) -> tuple[str, 
     desc = f"L{no_ext};"
     short_name = f"AlwaysOnManager_{cand.stem}"
     print(f"[OK] Dynamically discovered AlwaysOnManager: {dn}:{rel_path} ({desc})")
+    return rel_path, short_name, desc
+
+
+def discover_amap_key_setup_smali(smali_dirs: dict[str, Path]) -> tuple[str, str, str] | None:
+    """Scans baksmali directories to dynamically locate RayNeo's AMap SDK key setup class (MOD-11)."""
+    hits: list[tuple[str, Path]] = []
+    for dn, sdir in smali_dirs.items():
+        map_dir = sdir / "com" / "rayneo" / "rayneo_native_map_plugin"
+        if not map_dir.exists():
+            continue
+        for cand in sorted(map_dir.glob("*.smali")):
+            if "$" in cand.name:
+                continue
+            txt = cand.read_text(encoding="utf-8", errors="ignore")
+            if (
+                "Lcom/amap/api/maps/MapsInitializer;->setApiKey(Ljava/lang/String;)V" in txt
+                and "Lcom/amap/api/location/AMapLocationClient;->setApiKey(Ljava/lang/String;)V" in txt
+                and "Lcom/amap/api/services/core/ServiceSettings;->setApiKey(Ljava/lang/String;)V" in txt
+            ):
+                hits.append((dn, cand))
+    if not hits:
+        print("[WARN] AMap key setup class not found in rayneo_native_map_plugin; skipping optional MOD-11")
+        return None
+    if len(hits) != 1:
+        raise RuntimeError(f"Expected 1 AMap key setup class in rayneo_native_map_plugin, found {len(hits)}: {hits}")
+    dn, cand = hits[0]
+    rel_path = cand.relative_to(smali_dirs[dn]).as_posix()
+    no_ext = rel_path[:-6]
+    desc = f"L{no_ext};"
+    short_name = f"AmapKeySetup_{cand.stem}"
+    print(f"[OK] Dynamically discovered AMap key setup: {dn}:{rel_path} ({desc})")
     return rel_path, short_name, desc
 
 
@@ -1335,6 +1428,7 @@ def patch_apk(input_apk: Path, output_apk: Path) -> None:
         bridge_rel_path, bridge_short_name, bridge_dot_name, bridge_desc = discover_rayneo_net_bridge_smali(smali_dirs)
         cap_rel_path, cap_short_name, cap_desc = discover_caption_hub_smali(smali_dirs)
         ao_mgr_info = discover_always_on_manager_smali(smali_dirs)
+        amap_key_info = discover_amap_key_setup_smali(smali_dirs)
 
         target_classes = dict(STATIC_TARGET_CLASSES)
         target_classes["MOD-05"] = (bridge_rel_path, bridge_short_name)
@@ -1355,6 +1449,10 @@ def patch_apk(input_apk: Path, output_apk: Path) -> None:
             ao_rel_path, ao_short_name, ao_desc = ao_mgr_info
             target_classes["MOD-09"] = (ao_rel_path, ao_short_name)
             patchers["MOD-09"] = lambda s: patch_always_on_manager(s, ao_desc)
+        if amap_key_info is not None:
+            amap_rel_path, amap_short_name, amap_desc = amap_key_info
+            target_classes["MOD-11"] = (amap_rel_path, amap_short_name)
+            patchers["MOD-11"] = lambda s: patch_amap_key_setup(s, amap_desc)
 
         for dn, smali_dir in smali_dirs.items():
             dex_patched = False

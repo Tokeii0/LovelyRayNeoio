@@ -2,7 +2,12 @@ package com.rayneo.customai;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
+import android.os.Build;
 
+import java.security.MessageDigest;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Locale;
@@ -25,6 +30,7 @@ public final class CustomAiConfig {
     private static final String KEY_SING_ALONG_ROLE_SCOPE_V2 = "sing_along_role_scope_v2";
     public static final String KEY_SING_ALONG_LLM_FALLBACK = "sing_along_llm_fallback";
     public static final String KEY_SING_ALONG_FAST_REALTIME = "sing_along_fast_realtime";
+    public static final String KEY_CUSTOM_AMAP_API_KEY = "custom_amap_api_key";
 
     public static final String SING_ALONG_ROLE_HOST = "host";
     public static final String SING_ALONG_ROLE_ALL = "all";
@@ -126,6 +132,7 @@ public final class CustomAiConfig {
     public int maxHistoryTurns = 6;
     public int timeoutSeconds = 45;
     public String customHeadersJson = "{}";
+    public String customAmapApiKey = "";
 
     public static CustomAiConfig load(Context ctx) {
         CustomAiConfig c = new CustomAiConfig();
@@ -187,6 +194,7 @@ public final class CustomAiConfig {
         c.maxHistoryTurns = sp.getInt("maxHistoryTurns", 6);
         c.timeoutSeconds = sp.getInt("timeoutSeconds", 45);
         c.customHeadersJson = sp.getString("customHeadersJson", "{}");
+        c.customAmapApiKey = normalizeAmapKey(sp.getString(KEY_CUSTOM_AMAP_API_KEY, ""));
         return c;
     }
 
@@ -238,6 +246,7 @@ public final class CustomAiConfig {
                 .putInt("maxHistoryTurns", maxHistoryTurns)
                 .putInt("timeoutSeconds", timeoutSeconds)
                 .putString("customHeadersJson", safe(customHeadersJson, "{}"))
+                .putString(KEY_CUSTOM_AMAP_API_KEY, normalizeAmapKey(customAmapApiKey))
                 .apply();
         syncFlutterAskAiOverride(app);
     }
@@ -357,6 +366,7 @@ public final class CustomAiConfig {
         m.put("maxHistoryTurns", maxHistoryTurns);
         m.put("timeoutSeconds", timeoutSeconds);
         m.put("customHeadersJson", customHeadersJson);
+        m.put(KEY_CUSTOM_AMAP_API_KEY, normalizeAmapKey(customAmapApiKey));
         return JsonMini.stringify(m);
     }
 
@@ -417,6 +427,8 @@ public final class CustomAiConfig {
         c.maxHistoryTurns = readInt(m, "maxHistoryTurns", c.maxHistoryTurns);
         c.timeoutSeconds = readInt(m, "timeoutSeconds", c.timeoutSeconds);
         c.customHeadersJson = readStr(m, "customHeadersJson", c.customHeadersJson);
+        c.customAmapApiKey = normalizeAmapKey(readStr(m, KEY_CUSTOM_AMAP_API_KEY,
+                readStr(m, "customAmapApiKey", c.customAmapApiKey)));
         return c;
     }
 
@@ -535,6 +547,59 @@ public final class CustomAiConfig {
         String s = raw.trim().toLowerCase(java.util.Locale.ROOT);
         if (SUBTEXT_STYLE_CLEAN.equals(s)) return SUBTEXT_STYLE_CLEAN;
         return SUBTEXT_STYLE_DISCO;
+    }
+
+    public static String normalizeAmapKey(String raw) {
+        if (raw == null) return "";
+        return raw.replaceAll("\\s+", "").trim();
+    }
+
+    public static boolean isLikelyValidAmapKey(String raw) {
+        String clean = normalizeAmapKey(raw);
+        if (clean.length() != 32) return false;
+        for (int i = 0; i < clean.length(); i++) {
+            char ch = clean.charAt(i);
+            boolean hex = (ch >= '0' && ch <= '9')
+                    || (ch >= 'a' && ch <= 'f')
+                    || (ch >= 'A' && ch <= 'F');
+            if (!hex) return false;
+        }
+        return true;
+    }
+
+    @SuppressWarnings("deprecation")
+    public static String getCurrentSigningSha1(Context ctx) {
+        if (ctx == null) return "";
+        try {
+            PackageManager pm = ctx.getPackageManager();
+            String pkg = ctx.getPackageName();
+            Signature[] sigs = null;
+            if (Build.VERSION.SDK_INT >= 28) {
+                PackageInfo pi = pm.getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES);
+                if (pi != null && pi.signingInfo != null) {
+                    sigs = pi.signingInfo.hasMultipleSigners()
+                            ? pi.signingInfo.getApkContentsSigners()
+                            : pi.signingInfo.getSigningCertificateHistory();
+                }
+            }
+            if (sigs == null || sigs.length == 0) {
+                PackageInfo pi = pm.getPackageInfo(pkg, PackageManager.GET_SIGNATURES);
+                if (pi != null) {
+                    sigs = pi.signatures;
+                }
+            }
+            if (sigs == null || sigs.length == 0 || sigs[0] == null) return "";
+            MessageDigest md = MessageDigest.getInstance("SHA-1");
+            byte[] digest = md.digest(sigs[0].toByteArray());
+            StringBuilder sb = new StringBuilder(digest.length * 3);
+            for (int i = 0; i < digest.length; i++) {
+                if (i > 0) sb.append(':');
+                sb.append(String.format(Locale.US, "%02X", digest[i] & 0xFF));
+            }
+            return sb.toString();
+        } catch (Throwable ignored) {
+            return "";
+        }
     }
 
     private static boolean readBool(Map<String, Object> m, String k, boolean def) {

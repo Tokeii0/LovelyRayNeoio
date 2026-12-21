@@ -45,6 +45,7 @@ public final class TestOpenAiClient {
         testSkillIntentRouting();
         testLyricsAppAllowlistAndFiltering();
         testLocalMediaBridgeServer();
+        testCustomAmapKeyConfigAndResolve();
 
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         int port = server.getAddress().getPort();
@@ -2025,6 +2026,34 @@ public final class TestOpenAiClient {
         LocalMediaBridgeServer.HttpResponse nf =
                 LocalMediaBridgeServer.routeRequest("GET", "/nonexistent", "", provider);
         assertEq(404, nf.statusCode, "404 unknown route");
+    }
+
+    private static void testCustomAmapKeyConfigAndResolve() {
+        assertEq("", CustomAiConfig.normalizeAmapKey(null), "normalizeAmapKey null");
+        assertEq("0123456789abcdef0123456789ABCDEF",
+                CustomAiConfig.normalizeAmapKey(" 01234567 89abcdef\n0123456789ABCDEF "),
+                "normalizeAmapKey strips whitespace");
+        assertEq(true, CustomAiConfig.isLikelyValidAmapKey("0123456789abcdef0123456789ABCDEF"),
+                "valid 32-char hex amap key");
+        assertEq(false, CustomAiConfig.isLikelyValidAmapKey("short_key"), "short amap key invalid");
+        assertEq(false, CustomAiConfig.isLikelyValidAmapKey("zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"),
+                "non-hex 32-char key invalid");
+
+        CustomAiConfig cfg = new CustomAiConfig();
+        cfg.customAmapApiKey = "  aabbccdd11223344556677889900aabb ";
+        String json = cfg.toJsonString();
+        CustomAiConfig restored = CustomAiConfig.fromJsonString(json);
+        assertEq("aabbccdd11223344556677889900aabb", restored.customAmapApiKey,
+                "customAmapApiKey json roundtrip");
+
+        CustomAiHooks.registerBuildAmapApiKey("");
+        assertEq("orig_key_123", CustomAiHooks.resolveAmapApiKey("orig_key_123"),
+                "resolveAmapApiKey keeps original when unset");
+
+        CustomAiHooks.registerBuildAmapApiKey(" 11112222333344445555666677778888 ");
+        assertEq("11112222333344445555666677778888", CustomAiHooks.resolveAmapApiKey("orig_key_123"),
+                "resolveAmapApiKey uses build override when set");
+        CustomAiHooks.registerBuildAmapApiKey("");
     }
 
     private static void writeSse(OutputStream os, String chunk) throws IOException {

@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="264" height="256" viewBox="0 0 264 256" fill="none">
+  <defs>
+    <!-- Deep obsidian glass container -->
+    <linearGradient id="cardBg" x1="24" y1="24" x2="226" y2="236" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#12201B"/>
+      <stop offset="52%" stop-color="#0A120F"/>
+      <stop offset="100%" stop-color="#050907"/>
+    </linearGradient>
+
+    <!-- Soft emerald optical aura -->
+    <radialGradient id="ambientGlow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(164 86) rotate(135) scale(148 132)">
+      <stop offset="0%" stop-color="#00E5A0" stop-opacity="0.24"/>
+      <stop offset="55%" stop-color="#00B4D8" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#00E5A0" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Refined metallic squircle border -->
+    <linearGradient id="cardRim" x1="22" y1="26" x2="228" y2="232" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3C7A65"/>
+      <stop offset="45%" stop-color="#1D3A30"/>
+      <stop offset="100%" stop-color="#0F1F1A"/>
+    </linearGradient>
+
+    <!-- Smart glasses precision titanium-mint frame -->
+    <linearGradient id="frameGrad" x1="42" y1="100" x2="208" y2="168" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F6FDFB"/>
+      <stop offset="55%" stop-color="#CEF5E7"/>
+      <stop offset="100%" stop-color="#5FE0B5"/>
+    </linearGradient>
+
+    <!-- Left optical glass lens -->
+    <linearGradient id="lensFill" x1="54" y1="108" x2="112" y2="164" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#133328"/>
+      <stop offset="100%" stop-color="#081611"/>
+    </linearGradient>
+
+    <!-- Right waveguide HUD lens -->
+    <linearGradient id="lensFillHud" x1="140" y1="108" x2="198" y2="164" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#153E2D"/>
+      <stop offset="100%" stop-color="#081811"/>
+    </linearGradient>
+
+    <!-- Subtle glass sheen -->
+    <linearGradient id="glassSheen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Top-right AI+ pill gradient -->
+    <linearGradient id="aiBadgeGrad" x1="154" y1="12" x2="246" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3CF7B8"/>
+      <stop offset="55%" stop-color="#00DB9E"/>
+      <stop offset="100%" stop-color="#00B4D8"/>
+    </linearGradient>
+
+    <!-- Soft optical glow under glasses -->
+    <radialGradient id="floorGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0%" stop-color="#44FF66" stop-opacity="0.30"/>
+      <stop offset="100%" stop-color="#44FF66" stop-opacity="0"/>
+    </radialGradient>
+
+    <filter id="hudGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="2.0" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <filter id="badgeShadow" x="-25%" y="-30%" width="150%" height="175%">
+      <feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#000000" flood-opacity="0.40"/>
+    </filter>
+  </defs>
+
+  <!-- Main Obsidian Squircle Emblem (centered cleanly inside 264x256 with badge breathing room) -->
+  <rect x="24" y="26" width="206" height="206" rx="50" fill="url(#cardBg)"/>
+  <rect x="24" y="26" width="206" height="206" rx="50" fill="url(#ambientGlow)"/>
+  <rect x="25" y="27" width="204" height="204" rx="49" stroke="url(#cardRim)" stroke-width="2"/>
+
+  <!-- Subtle optical projection reflection beneath glasses -->
+  <ellipse cx="127" cy="186" rx="62" ry="10" fill="url(#floorGlow)"/>
+
+  <!-- Smart Glasses Graphic (Centered at 127, 134) -->
+  <g>
+    <!-- Sleek Outer Temple Hinges -->
+    <rect x="40" y="120" width="12" height="9.5" rx="4.5" fill="url(#frameGrad)"/>
+    <rect x="202" y="120" width="12" height="9.5" rx="4.5" fill="url(#frameGrad)"/>
+
+    <!-- Left Lens (Wayfarer AR Smart Glasses Profile) -->
+    <path d="M52 118C52 110.8 57.8 106 65 106H102C109.2 106 114.6 112 113.7 119.2L111.3 140.8C110.2 150.8 101.8 158.5 91.8 158.5H71.2C60.6 158.5 52 149.9 52 139.3V118Z"
+          fill="url(#lensFill)" stroke="url(#frameGrad)" stroke-width="5" stroke-linejoin="round"/>
+
+    <!-- Left Lens Glass Sheen -->
+    <path d="M62 113.5H77L64.5 148H57.8C56.4 143.2 56 138.4 56 134.5V119.5C56 116 58.6 113.5 62 113.5Z"
+          fill="url(#glassSheen)"/>
+
+    <!-- Right Lens (Mirrored Profile) -->
+    <path d="M140.3 119.2C139.4 112 144.8 106 152 106H189C196.2 106 202 110.8 202 118V139.3C202 149.9 193.4 158.5 182.8 158.5H162.2C152.2 158.5 143.8 150.8 142.7 140.8L140.3 119.2Z"
+          fill="url(#lensFillHud)" stroke="url(#frameGrad)" stroke-width="5" stroke-linejoin="round"/>
+
+    <!-- Right Lens Glass Sheen -->
+    <path d="M150.5 113.5H164.5L153.5 146H147.8L146 119.5C146 116 147.8 113.5 150.5 113.5Z"
+          fill="url(#glassSheen)"/>
+
+    <!-- Sculpted Keyhole Nose Bridge -->
+    <path d="M113 121.5C118 116 136 116 141 121.5"
+          stroke="url(#frameGrad)" stroke-width="5" stroke-linecap="round"/>
+
+    <!-- Left Lens: Voice / Audio Equalizer Waveform -->
+    <g opacity="0.80">
+      <rect x="70.5" y="129" width="3.4" height="9.5" rx="1.7" fill="#7FEBC9"/>
+      <rect x="78.3" y="122" width="3.4" height="23.5" rx="1.7" fill="#7FEBC9"/>
+      <rect x="86.1" y="126" width="3.4" height="15.5" rx="1.7" fill="#7FEBC9"/>
+      <rect x="93.9" y="130" width="3.4" height="7.5" rx="1.7" fill="#7FEBC9"/>
+    </g>
+
+    <!-- Right Lens: Live RayNeo iO Monochrome Green HUD Projection -->
+    <g filter="url(#hudGlow)">
+      <circle cx="156.5" cy="126" r="2.4" fill="#44FF66"/>
+      <rect x="163" y="123.7" width="25" height="4.6" rx="2.3" fill="#44FF66"/>
+      <rect x="156.5" y="134.2" width="31.5" height="3.4" rx="1.7" fill="#44FF66" fill-opacity="0.74"/>
+      <rect x="161" y="142" width="21" height="2.8" rx="1.4" fill="#44FF66" fill-opacity="0.44"/>
+    </g>
+  </g>
+
+  <!-- Top-Right Corner AI+ Badge Tag -->
+  <g filter="url(#badgeShadow)">
+    <!-- Tight obsidian separation border -->
+    <rect x="151" y="11" width="98" height="50" rx="25" fill="#09110E"/>
+    <!-- Luminous AI+ Gradient Pill -->
+    <rect x="154" y="14" width="92" height="44" rx="22" fill="url(#aiBadgeGrad)"/>
+    <rect x="155" y="15" width="90" height="42" rx="21" stroke="#D2FFF2" stroke-opacity="0.6" stroke-width="1.4"/>
+
+    <!-- Crisp Vector Typography: A I + (tightly kerned, mathematically centered at x=200, y=36) -->
+    <!-- A -->
+    <path d="M172.5 45.5L180.5 25.5L188.5 45.5" stroke="#04140E" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M175.6 39.6H185.4" stroke="#04140E" stroke-width="3.8" stroke-linecap="round"/>
+    <!-- I -->
+    <path d="M198.5 25.5V45.5" stroke="#04140E" stroke-width="4.2" stroke-linecap="round"/>
+    <!-- + (sleek superscript-weighted plus) -->
+    <path d="M218.5 27V43M210.5 35H226.5" stroke="#04140E" stroke-width="4.0" stroke-linecap="round"/>
+  </g>
+</svg>

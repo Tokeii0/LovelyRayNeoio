@@ -1,0 +1,17 @@
+--- orig/w.smali
++++ patched/w.smali
+@@ -302,8 +302,14 @@
+     :try_end_b0
+     .catchall {:try_start_8a .. :try_end_b0} :catchall_2c
+ 
+     :try_start_b0
++    # ==================== [RAYNEO_CUSTOM_AI_MOD START : MOD-11 | Override AMap Android API Key with user-configured key if set] ====================
++    invoke-static/range {p2 .. p2}, Lcom/rayneo/customai/CustomAiHooks;->resolveAmapApiKey(Ljava/lang/String;)Ljava/lang/String;
++
++    move-result-object p2
++    # ==================== [RAYNEO_CUSTOM_AI_MOD END : MOD-11] ====================
++
+     invoke-static {p2}, Lcom/amap/api/maps/MapsInitializer;->setApiKey(Ljava/lang/String;)V
+ 
+     invoke-static {p2}, Lcom/amap/api/location/AMapLocationClient;->setApiKey(Ljava/lang/String;)V
+ 
