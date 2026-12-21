@@ -7,13 +7,13 @@
      invoke-super {p0}, Landroid/app/Application;->onCreate()V
  
 +    # ==================== [RAYNEO_CUSTOM_AI_MOD START : MOD-01 | Init CustomAI on App Start] ====================
-+    const-string v0, "com.rayneo.rayneo_venus_sdk_plugin.x4"
++    const-string v0, "com.rayneo.rayneo_venus_sdk_plugin.y4"
 +    invoke-static {v0}, Lcom/rayneo/customai/LyricsTeleprompterBridge;->registerBridgeClassName(Ljava/lang/String;)V
 +    invoke-static/range {p0 .. p0}, Lcom/rayneo/customai/CustomAiHooks;->onAppCreate(Landroid/app/Application;)V
 +    # ==================== [RAYNEO_CUSTOM_AI_MOD END : MOD-01] ====================
 +
 +
-     sget-object v0, Lgn0/h;->a:Lgn0/h;
+     sget-object v0, Lgn0/i;->a:Lgn0/i;
  
      invoke-virtual {v0}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
  
@@ -45,7 +45,7 @@
      invoke-virtual {v0}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
  
 @@ -937,8 +950,13 @@
-     invoke-static {p0, v1, v2}, Lgn0/e;->b(Landroid/content/ContextWrapper;Landroid/content/res/Configuration;Ljava/lang/String;)V
+     invoke-static {p0, v1, v2}, Lgn0/f;->b(Landroid/content/ContextWrapper;Landroid/content/res/Configuration;Ljava/lang/String;)V
  
      invoke-super {p0}, Lzp0/d;->onResume()V
  
@@ -757,12 +757,12 @@
      invoke-static {p1, v0}, Lkotlin/jvm/internal/r;->f(Ljava/lang/Object;Ljava/lang/String;)V
 
 
-### MOD-05: com/rayneo/rayneo_venus_sdk_plugin/x4.smali
---- orig/x4.smali
-+++ patched/x4.smali
-@@ -2670,8 +2670,13 @@
+### MOD-05: com/rayneo/rayneo_venus_sdk_plugin/y4.smali
+--- orig/y4.smali
++++ patched/y4.smali
+@@ -2680,8 +2680,13 @@
  
- .method public static l(Lcom/rayneo/rayneo_venus_sdk_plugin/x4;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;[BLjava/lang/String;I)V
+ .method public static l(Lcom/rayneo/rayneo_venus_sdk_plugin/y4;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;[BLjava/lang/String;I)V
      .registers 14
  
 +    # ==================== [RAYNEO_CUSTOM_AI_MOD START : MOD-05B | Observe RayneoNet low-level outbound/inbound frames & errors] ====================
@@ -774,7 +774,7 @@
  
      and-int/2addr p7, v0
  
-@@ -4316,8 +4321,17 @@
+@@ -4338,8 +4343,17 @@
  .end method
  
  .method public final F(Ljava/lang/String;Ljava/util/Map;)V
@@ -794,12 +794,12 @@
      invoke-virtual {p1, v0}, Ljava/lang/Object;->equals(Ljava/lang/Object;)Z
 
 
-### MOD-07: qm0/f0.smali
---- orig/f0.smali
-+++ patched/f0.smali
-@@ -616,8 +616,17 @@
+### MOD-07: pm0/j0.smali
+--- orig/j0.smali
++++ patched/j0.smali
+@@ -631,8 +631,17 @@
  
- .method public static final a(Lqm0/f0;Ljava/lang/String;)V
+ .method public static final a(Lpm0/j0;Ljava/lang/String;)V
      .registers 5
  
 +    # ==================== [RAYNEO_CUSTOM_AI_MOD START : MOD-07 | Intercept Live Captions / Translate payload for Disco Elysium Subtext & GALGAME Options] ====================
@@ -813,17 +813,17 @@
 +
      invoke-virtual {p0}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
  
-     invoke-static {p1}, Lqm0/k0;->e(Ljava/lang/String;)Ljava/lang/String;
- 
+     :try_start_3
+     sget v0, Lwr0/s;->b:I
 
 
-### MOD-09: rm0/q.smali
---- orig/q.smali
-+++ patched/q.smali
-@@ -2260,8 +2260,15 @@
+### MOD-09: qm0/r.smali
+--- orig/r.smali
++++ patched/r.smali
+@@ -2262,8 +2262,15 @@
  
      :cond_2e
-     iget-boolean v2, v0, Lrm0/q;->K:Z
+     iget-boolean v2, v0, Lqm0/r;->K:Z
  
 +    # ==================== [RAYNEO_CUSTOM_AI_MOD START : MOD-09 | Override AlwaysOn 0xA8 inRealtimePage=true when Sing-Along Fast Realtime is enabled] ====================
 +    invoke-static {v0, v2}, Lcom/rayneo/customai/CustomAiHooks;->resolveAlwaysOnRealtimeFlag(Ljava/lang/Object;Z)Z

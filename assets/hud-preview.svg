@@ -52,7 +52,7 @@
     <!-- Header -->
     <text x="18" y="28" fill="#EBF5F1" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="13.5" font-weight="700">RayNeo iO 双引擎增强架构</text>
     <rect x="294" y="13" width="66" height="22" rx="11" fill="url(#accentPill)"/>
-    <text x="327" y="28" text-anchor="middle" fill="#04150F" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="800">v1.1.2</text>
+    <text x="327" y="28" text-anchor="middle" fill="#04150F" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11" font-weight="800">v1.1.5</text>
 
     <!-- Stack Item 1 -->
     <rect x="16" y="45" width="344" height="33" rx="8" fill="#13211C" stroke="#1E382F" stroke-width="1"/>

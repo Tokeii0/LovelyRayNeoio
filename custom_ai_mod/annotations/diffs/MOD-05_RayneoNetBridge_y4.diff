@@ -1,8 +1,8 @@
---- orig/x4.smali
-+++ patched/x4.smali
-@@ -2670,8 +2670,13 @@
+--- orig/y4.smali
++++ patched/y4.smali
+@@ -2680,8 +2680,13 @@
  
- .method public static l(Lcom/rayneo/rayneo_venus_sdk_plugin/x4;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;[BLjava/lang/String;I)V
+ .method public static l(Lcom/rayneo/rayneo_venus_sdk_plugin/y4;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;[BLjava/lang/String;I)V
      .registers 14
  
 +    # ==================== [RAYNEO_CUSTOM_AI_MOD START : MOD-05B | Observe RayneoNet low-level outbound/inbound frames & errors] ====================
@@ -14,7 +14,7 @@
  
      and-int/2addr p7, v0
  
-@@ -4316,8 +4321,17 @@
+@@ -4338,8 +4343,17 @@
  .end method
  
  .method public final F(Ljava/lang/String;Ljava/util/Map;)V

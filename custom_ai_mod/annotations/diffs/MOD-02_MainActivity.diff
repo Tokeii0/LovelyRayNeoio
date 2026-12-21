@@ -23,7 +23,7 @@
      invoke-virtual {v0}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
  
 @@ -937,8 +950,13 @@
-     invoke-static {p0, v1, v2}, Lgn0/e;->b(Landroid/content/ContextWrapper;Landroid/content/res/Configuration;Ljava/lang/String;)V
+     invoke-static {p0, v1, v2}, Lgn0/f;->b(Landroid/content/ContextWrapper;Landroid/content/res/Configuration;Ljava/lang/String;)V
  
      invoke-super {p0}, Lzp0/d;->onResume()V
  

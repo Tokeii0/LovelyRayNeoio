@@ -1196,12 +1196,17 @@ _OBJECT_METHODS = {
 }
 
 
-def verify_apk_dex_symbol_links(apk_path: Path, custom_dex_name: str) -> None:
-    """Hierarchy-aware cross-DEX symbol link verifier: ensures 0 missing classes/fields/methods at runtime."""
+def verify_apk_dex_symbol_links(apk_path: Path, check_dex_names: list[str] | str) -> None:
+    """Hierarchy-aware cross-DEX symbol link verifier: ensures 0 missing classes/fields/methods & 0 duplicate classes."""
+    if isinstance(check_dex_names, str):
+        check_dex_names = [check_dex_names]
+    check_set = set(check_dex_names)
     all_classes: dict[str, tuple[str | None, list[str]]] = {}
+    class_owners: dict[str, str] = {}
+    dup_classes: list[tuple[str, str, str]] = []
     all_fields: set[tuple[str, str, str]] = set()
     all_methods: set[tuple[str, str, str]] = set()
-    custom_refs: tuple[set[str], set[tuple[str, str, str]], set[tuple[str, str, str]]] | None = None
+    checked_refs: dict[str, tuple[set[str], set[tuple[str, str, str]], set[tuple[str, str, str]]]] = {}
 
     with zipfile.ZipFile(apk_path, "r") as zf:
         dex_names = sorted(
@@ -1261,6 +1266,10 @@ def verify_apk_dex_symbol_links(apk_path: Path, custom_dex_name: str) -> None:
                     (icnt,) = struct.unpack_from("<I", data, iface_off)
                     for j in range(icnt):
                         ifaces.append(types[struct.unpack_from("<H", data, iface_off + 4 + j * 2)[0]])
+                if cname in class_owners:
+                    dup_classes.append((cname, class_owners[cname], dn))
+                else:
+                    class_owners[cname] = dn
                 all_classes[cname] = (sup, ifaces)
                 if class_data_off:
                     sf_sz, pos = read_uleb(class_data_off)
@@ -1293,14 +1302,22 @@ def verify_apk_dex_symbol_links(apk_path: Path, custom_dex_name: str) -> None:
                         _, pos = read_uleb(pos)
                         _, pos = read_uleb(pos)
                         all_methods.add(methods[midx])
-            if dn == custom_dex_name:
-                custom_refs = (set(types), set(fields), set(methods))
+            if dn in check_set:
+                checked_refs[dn] = (set(types), set(fields), set(methods))
 
-    if custom_refs is None:
-        raise RuntimeError(f"Custom DEX {custom_dex_name} not found in {apk_path}")
+    if dup_classes:
+        sample = ", ".join(f"{c} ({a} & {b})" for c, a, b in dup_classes[:10])
+        raise RuntimeError(f"Duplicate class definitions across DEXes ({len(dup_classes)}): {sample}")
+
+    missing_dex = [d for d in check_dex_names if d not in checked_refs]
+    if missing_dex:
+        raise RuntimeError(f"Expected DEX(es) {missing_dex} not found in {apk_path}")
 
     def is_sdk(t: str | None) -> bool:
-        return t is None or t.startswith(("Landroid/", "Ljava/", "Ljavax/", "Ldalvik/", "Lorg/json/", "[")) or len(t) == 1
+        return t is None or t.startswith((
+            "Landroid/", "Ljava/", "Ljavax/", "Ldalvik/",
+            "Lorg/json/", "Lorg/xml/", "Lorg/w3c/", "Lorg/apache/", "[",
+        )) or len(t) == 1
 
     def has_method(cls: str, name: str, proto: str) -> bool:
         visited: set[str] = set()
@@ -1346,7 +1363,13 @@ def verify_apk_dex_symbol_links(apk_path: Path, custom_dex_name: str) -> None:
                 stack.extend(ifaces)
         return False
 
-    rt, rf, rm = custom_refs
+    rt: set[str] = set()
+    rf: set[tuple[str, str, str]] = set()
+    rm: set[tuple[str, str, str]] = set()
+    for t_set, f_set, m_set in checked_refs.values():
+        rt.update(t_set)
+        rf.update(f_set)
+        rm.update(m_set)
     missing_cls = [t for t in sorted(rt) if not is_sdk(t) and t not in all_classes]
     missing_fld = [f for f in sorted(rf) if not is_sdk(f[0]) and not has_field(*f)]
     missing_mth = [m for m in sorted(rm) if not is_sdk(m[0]) and not has_method(*m)]
@@ -1359,7 +1382,7 @@ def verify_apk_dex_symbol_links(apk_path: Path, custom_dex_name: str) -> None:
         for m in missing_mth:
             lines.append(f"  MISSING METHOD: {m[0]}->{m[1]}{m[2]}")
         raise RuntimeError("\n".join(lines))
-    print(f"[OK] Full cross-DEX symbol link check passed across {len(all_classes):,} APK classes (0 missing symbols)!")
+    print(f"[OK] Full cross-DEX symbol link check passed across {len(all_classes):,} APK classes ({', '.join(check_dex_names)}, 0 missing symbols, 0 duplicate classes)!")
 
 
 def save_annotations(mod_id: str, short_name: str, orig_path: Path, patched_text: str) -> str:
@@ -1408,6 +1431,8 @@ def patch_apk(input_apk: Path, output_apk: Path) -> None:
 
         applied_mods: set[str] = set()
         patched_dex_map: dict[str, Path] = {}
+        extra_dex_map: dict[str, Path] = {new_dex_name: custom_dex}
+        next_extra_idx = int(new_dex_name[7:-4]) + 1
         all_diffs: list[str] = []
 
         classpath = str(TOOLS_LIB / "*")
@@ -1455,7 +1480,7 @@ def patch_apk(input_apk: Path, output_apk: Path) -> None:
             patchers["MOD-11"] = lambda s: patch_amap_key_setup(s, amap_desc)
 
         for dn, smali_dir in smali_dirs.items():
-            dex_patched = False
+            patched_rels: list[str] = []
             for mod_id, (rel_path, short_name) in target_classes.items():
                 candidate = smali_dir / rel_path
                 if candidate.exists():
@@ -1465,15 +1490,51 @@ def patch_apk(input_apk: Path, output_apk: Path) -> None:
                     all_diffs.append(f"### {mod_id}: {rel_path}\n{diff_str}\n")
                     candidate.write_text(patched_text, encoding="utf-8")
                     applied_mods.add(mod_id)
-                    dex_patched = True
+                    patched_rels.append(rel_path)
                     print(f"[PATCHED] {mod_id} -> {dn}:{rel_path}")
 
-            if dex_patched:
+            if patched_rels:
                 out_patched_dex = work_dir / f"patched_{dn}"
-                run_cmd([
+                smali_cmd = [
                     str(JAVA_EXE), "-cp", classpath, "com.android.tools.smali.smali.Main",
                     "a", str(smali_dir), "-o", str(out_patched_dex), "--api", MIN_API,
-                ])
+                ]
+                print(f"[CMD] {' '.join(smali_cmd)}")
+                proc = subprocess.run(
+                    smali_cmd, text=True, capture_output=True, encoding="utf-8", errors="replace",
+                )
+                if proc.returncode != 0:
+                    err_blob = (proc.stdout or "") + "\n" + (proc.stderr or "")
+                    if "Unsigned short value out of range" in err_blob:
+                        overflow_dex_name = f"classes{next_extra_idx}.dex"
+                        next_extra_idx += 1
+                        print(
+                            f"[WARN] {dn} exceeded DEX 64K index limit after patching; "
+                            f"auto-splitting {len(patched_rels)} patched class(es) -> {overflow_dex_name}"
+                        )
+                        overflow_smali_dir = work_dir / f"smali_overflow_{overflow_dex_name.replace('.', '_')}"
+                        overflow_smali_dir.mkdir(parents=True, exist_ok=True)
+                        for rel in patched_rels:
+                            src_file = smali_dir / rel
+                            dst_file = overflow_smali_dir / rel
+                            dst_file.parent.mkdir(parents=True, exist_ok=True)
+                            shutil.move(str(src_file), str(dst_file))
+                        if out_patched_dex.exists():
+                            out_patched_dex.unlink()
+                        run_cmd(smali_cmd)
+                        out_overflow_dex = work_dir / f"overflow_{overflow_dex_name}"
+                        run_cmd([
+                            str(JAVA_EXE), "-cp", classpath, "com.android.tools.smali.smali.Main",
+                            "a", str(overflow_smali_dir), "-o", str(out_overflow_dex), "--api", MIN_API,
+                        ])
+                        extra_dex_map[overflow_dex_name] = out_overflow_dex
+                        print(f"[OK] Auto-split DEX 64K overflow succeeded: {dn} + {overflow_dex_name}")
+                    else:
+                        if proc.stdout:
+                            print(proc.stdout)
+                        if proc.stderr:
+                            print(proc.stderr)
+                        raise RuntimeError(f"Command failed (rc={proc.returncode}): {' '.join(smali_cmd)}")
                 patched_dex_map[dn] = out_patched_dex
             else:
                 print(f"[SKIP] {dn} contains references only, left byte-for-byte untouched")
@@ -1494,7 +1555,7 @@ def patch_apk(input_apk: Path, output_apk: Path) -> None:
             "--classpath", str(stub_jar),
             "--output", str(verify_dir),
             *[str(p) for p in patched_dex_map.values()],
-            str(custom_dex),
+            *[str(p) for p in extra_dex_map.values()],
         ])
         print("[OK] Joint D8 bytecode/register verification passed with 0 errors!")
 
@@ -1514,12 +1575,13 @@ def patch_apk(input_apk: Path, output_apk: Path) -> None:
                 zi.compress_type = info.compress_type
                 zi.external_attr = info.external_attr
                 zout.writestr(zi, data, compress_type=info.compress_type)
-            # Append custom DEX
-            zi_new = zipfile.ZipInfo(new_dex_name)
-            zi_new.compress_type = zipfile.ZIP_DEFLATED
-            zout.writestr(zi_new, custom_dex.read_bytes(), compress_type=zipfile.ZIP_DEFLATED)
+            # Append custom DEX and any 64K-overflow DEXes
+            for extra_name, extra_path in extra_dex_map.items():
+                zi_new = zipfile.ZipInfo(extra_name)
+                zi_new.compress_type = zipfile.ZIP_DEFLATED
+                zout.writestr(zi_new, extra_path.read_bytes(), compress_type=zipfile.ZIP_DEFLATED)
 
-        verify_apk_dex_symbol_links(unaligned_apk, new_dex_name)
+        verify_apk_dex_symbol_links(unaligned_apk, list(extra_dex_map.keys()))
 
         run_cmd([str(ZIPALIGN_EXE), "-P", "16", "-f", "4", str(unaligned_apk), str(aligned_apk)])
         run_cmd([str(ZIPALIGN_EXE), "-P", "16", "-c", "4", str(aligned_apk)])

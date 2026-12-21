@@ -11,7 +11,7 @@
 
 <p>
   <a href="#-快速开始">
-    <img src="https://img.shields.io/badge/RayNeo%20AI-v1.1.2-00D49B?style=flat-square&logo=android&logoColor=white" alt="Tested Base RayNeo AI v1.1.2" />
+    <img src="https://img.shields.io/badge/RayNeo%20AI-v1.1.5-00D49B?style=flat-square&logo=android&logoColor=white" alt="Tested Base RayNeo AI v1.1.5" />
   </a>
   <a href="./RAPP_DEVELOPMENT_GUIDE.md">
     <img src="https://img.shields.io/badge/RApp%20SDK-v1.0.0%20%C2%B7%20API%201-00B4D8?style=flat-square" alt="RApp SDK v1.0.0" />
@@ -149,7 +149,7 @@ flowchart LR
 | **Python** | `3.9+` | 运行跨平台自动补丁脚本 `custom_ai_mod/patch_apk.py` |
 | **JDK** | `17+`（推荐 `21`） | 配置 `JAVA_HOME` 或加入 `PATH` |
 | **Android SDK** | `platforms;android-34+` + `build-tools;34+` | 配置 `ANDROID_HOME`，需含 `d8`、`zipalign`、`apksigner` |
-| **官方原版 APK** | **RayNeo AI `v1.1.2`** | 向下兼容 `1.1.0` / `1.0.36` / `1.0.35` / `1.0.30` / `1.0.25` / `1.0.20`；本仓库**不分发**官方 APK |
+| **官方原版 APK** | **RayNeo AI `v1.1.5`** | 向下兼容 `1.1.2` / `1.1.0` / `1.0.36` / `1.0.35` / `1.0.30` / `1.0.25` / `1.0.20`；本仓库**不分发**官方 APK |
 
 ### 2. 一键构建自定义 AI 版 APK
 
@@ -158,12 +158,12 @@ git clone https://github.com/Tokeii0/LovelyRayNeoio.git
 cd LovelyRayNeoio
 
 # macOS / Linux / Windows 命令行构建（推荐）
-python3 custom_ai_mod/patch_apk.py RayNeo_AI_1.1.2.apk
+python3 custom_ai_mod/patch_apk.py RayNeo_AI_1.1.5.apk
 ```
 
-- **Windows 快捷方式**：直接把下载好的 `RayNeo_AI_1.1.2.apk` 拖拽到根目录的 [upgrade_apk.bat](./upgrade_apk.bat) 上松手即可。
+- **Windows 快捷方式**：直接把下载好的 `RayNeo_AI_1.1.5.apk` 拖拽到根目录的 [upgrade_apk.bat](./upgrade_apk.bat) 上松手即可。
 - **可选构建期预置高德 Key**：支持通过环境变量 `RAYNEO_AMAP_API_KEY=<你的Key>` 预置（也可安装后在 App 内随时填写）。
-- 脚本会自动完成 Java 编译 → 动态发现 R8 类并注入 `MOD-01 ~ MOD-11` → 联合 `d8` 字节码校验 → 全包 61,700+ 类跨 DEX 符号核验 → `zipalign -P 16`（16KB 页对齐）→ 生成本地 keystore 并完成 V1+V2+V3 签名，输出 `RayNeo_AI_1.1.2_CustomAI.apk`。
+- 脚本会自动完成 Java 编译 → 动态发现 R8 类并注入 `MOD-01 ~ MOD-11` → DEX 64K 溢出自动分流（适配 `v1.1.5+` 逼近 65,535 方法上限的 DEX）→ 联合 `d8` 字节码校验 → 全包 61,800+ 类跨 DEX 符号与 0 重复类核验 → `zipalign -P 16`（16KB 页对齐）→ 生成本地 keystore 并完成 V1+V2+V3 签名，输出 `RayNeo_AI_1.1.5_CustomAI.apk`。
 
 > [!IMPORTANT]
 > **请妥善备份首次自动生成的 `custom_ai_mod/keys/rayneo_custom_ai.jks`！**
@@ -173,10 +173,10 @@ python3 custom_ai_mod/patch_apk.py RayNeo_AI_1.1.2.apk
 
 ```bash
 # 首次从官方原版切换（需先卸载官方原版，因为签名证书不同）
-adb install RayNeo_AI_1.1.2_CustomAI.apk
+adb install RayNeo_AI_1.1.5_CustomAI.apk
 
 # 后续版本升级（严禁卸载！直接覆盖安装即可 100% 保留数据）
-adb install -r RayNeo_AI_1.1.2_CustomAI.apk
+adb install -r RayNeo_AI_1.1.5_CustomAI.apk
 ```
 
 安装完成后打开雷鸟 App：登录账号、配对 **雷鸟 iO** 眼镜，并按引导开启系统 **「通知使用权」**（同时用于眼镜通知播报、`SystemMediaBridge` 音乐切歌以及 `127.0.0.1:28765` 歌词 RApp 毫秒同步）。

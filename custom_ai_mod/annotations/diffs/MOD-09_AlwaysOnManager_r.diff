@@ -1,9 +1,9 @@
---- orig/q.smali
-+++ patched/q.smali
-@@ -2260,8 +2260,15 @@
+--- orig/r.smali
++++ patched/r.smali
+@@ -2262,8 +2262,15 @@
  
      :cond_2e
-     iget-boolean v2, v0, Lrm0/q;->K:Z
+     iget-boolean v2, v0, Lqm0/r;->K:Z
  
 +    # ==================== [RAYNEO_CUSTOM_AI_MOD START : MOD-09 | Override AlwaysOn 0xA8 inRealtimePage=true when Sing-Along Fast Realtime is enabled] ====================
 +    invoke-static {v0, v2}, Lcom/rayneo/customai/CustomAiHooks;->resolveAlwaysOnRealtimeFlag(Ljava/lang/Object;Z)Z
