@@ -173,7 +173,8 @@ export async function searchSongs(query: string): Promise<SongTrack[]> {
 
 export async function fetchNetEaseLyrics(track: SongTrack): Promise<ParsedSong> {
   const numericId = track.id.replace(/^ne:/, '')
-  const url = `https://music.163.com/api/song/lyric?id=${encodeURIComponent(numericId)}&lv=1&tv=1&rv=1`
+  // We have no cached revisions. Sending 1 can leave a revision-1 track empty.
+  const url = `https://music.163.com/api/song/lyric?id=${encodeURIComponent(numericId)}&lv=-1&tv=-1&rv=-1`
   const resp = await fetch(url, {
     method: 'GET',
     headers: {

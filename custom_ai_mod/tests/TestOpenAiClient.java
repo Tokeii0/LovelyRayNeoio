@@ -973,8 +973,8 @@ public final class TestOpenAiClient {
             @Override
             public void handle(HttpExchange ex) throws IOException {
                 String q = ex.getRequestURI().getRawQuery();
-                if (q == null || !q.contains("tv=-1") || !q.contains("rv=-1")) {
-                    throw new AssertionError("NetEase lyric request missing tv=-1&rv=-1: " + q);
+                if (q == null || !q.contains("lv=-1") || !q.contains("tv=-1") || !q.contains("rv=-1")) {
+                    throw new AssertionError("NetEase lyric request missing lv=-1, tv=-1 or rv=-1: " + q);
                 }
                 String resp = "{\"code\":200,"
                         + "\"lrc\":{\"lyric\":\"[00:26.10]どこかで鐘が鳴って\\n\"},"

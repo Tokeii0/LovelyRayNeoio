@@ -3019,8 +3019,8 @@ public final class LyricsTeleprompterBridge {
             for (int i = 0; i < tries; i++) {
                 String songId = candidateIds.get(i);
                 if (songId.isEmpty()) continue;
-                // tv=-1 requests translated Chinese lyrics (tlyric); rv=-1 requests Romaji lyrics (romalrc)
-                String url = base + "/api/song/lyric?id=" + urlEncode(songId) + "&lv=1&kv=1&tv=-1&rv=-1";
+                // No cached original, translation or romaji: lv=1 can suppress revision-1 lyrics.
+                String url = base + "/api/song/lyric?id=" + urlEncode(songId) + "&lv=-1&kv=1&tv=-1&rv=-1";
                 String body = httpGet(url, headers);
                 if (body.isEmpty()) continue;
 

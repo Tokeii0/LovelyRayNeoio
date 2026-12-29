@@ -214,7 +214,7 @@ adb shell 'printf "GET /now-playing HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: c
 ```bash
 cd lovely_lyrics_rapp
 npm install
-node --test tests/lrcEngine.test.mjs
+node --test tests/lrcEngine.test.mjs tests/musicApi.test.mjs
 
 # 资源索引生成 -> 权限审查 -> TypeScript 与清单校验 -> 签名打包 (.rpk)
 npm run resources
